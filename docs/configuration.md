@@ -356,6 +356,7 @@ then re-applies `enable`. Unknown names emit a warning.
 Gateable features: `keymaps`, `fold`, `hl`, `link_hl`, `fenced_fix`,
 `fenced_scope`, `tableview`, `refs`, and the `:Markdown` subcommand features
 `links`, `toc`, `table`, `render`, `preview`, `mdview`, `create`, `headline_spacing`,
-`scope`, `list`. A disabled subcommand drops out of completion and reports if invoked;
+`scope`, `list`, plus `hr_completion_guard` (no completion menu while the cursor
+line is a thematic break, see [EDITING-AND-HANDLERS.md](FEATURES/EDITING-AND-HANDLERS.md#no-completion-menu-on-a-thematic-break)). A disabled subcommand drops out of completion and reports if invoked;
 disabled keymaps/autocmds are never installed. (The legacy `enable_keymaps` /
 `enable_autocmds` flags still work alongside this.)

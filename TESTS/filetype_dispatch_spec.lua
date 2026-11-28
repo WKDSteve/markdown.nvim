@@ -1,4 +1,4 @@
--- TESTS/filetype_dispatch_spec.lua -- the five markdown FileType handlers share one
+-- TESTS/filetype_dispatch_spec.lua -- the six markdown FileType handlers share one
 -- autocmd (bindings/autocmds.lua, behind lib.nvim's dispatcher).
 --
 -- What is worth pinning is what a plain autocmd per handler could not do, or did
@@ -57,15 +57,15 @@ return function(H)
   end
 
   -- ---------------------------------------------------------------------------
-  -- Default config: all five, behind one autocmd.
+  -- Default config: all six, behind one autocmd.
   -- ---------------------------------------------------------------------------
   setup({})
   local o = owners()
   ok(o ~= nil, "the FileType dispatcher is attached after setup()")
-  for _, name in ipairs({ "tableview", "refs", "keymaps", "usrcmds", "fold" }) do
+  for _, name in ipairs({ "tableview", "refs", "keymaps", "usrcmds", "fold", "hr_completion_guard" }) do
     ok(o[name], "handler registered: " .. name)
   end
-  eq(handler_count(), 5, "exactly five handlers")
+  eq(handler_count(), 6, "exactly six handlers")
   eq(autocmd_count(), 1, "behind ONE autocmd")
 
   -- ---------------------------------------------------------------------------
@@ -88,7 +88,7 @@ return function(H)
   -- ---------------------------------------------------------------------------
   setup({})
   setup({})
-  eq(handler_count(), 5, "repeated setup() does not stack handlers")
+  eq(handler_count(), 6, "repeated setup() does not stack handlers")
   eq(autocmd_count(), 1, "repeated setup() keeps a single autocmd")
 
   -- ---------------------------------------------------------------------------
@@ -98,7 +98,7 @@ return function(H)
   o = owners()
   ok(o and not o.tableview, "a disabled feature's handler is removed by the next setup()")
   ok(o.keymaps and o.fold, "the others are untouched")
-  eq(handler_count(), 4, "four handlers left")
+  eq(handler_count(), 5, "five handlers left")
 
   setup({})
   ok(owners().tableview, "re-enabling brings it back")
@@ -109,6 +109,7 @@ return function(H)
   setup({ enable_autocmds = false })
   o = owners()
   ok(o.tableview and o.refs, "TableView and refs baseline do not depend on enable_autocmds")
+  ok(o.hr_completion_guard, "neither does the thematic-break completion guard")
   ok(not o.keymaps and not o.usrcmds and not o.fold, "keymaps, user commands and fold do")
 
   -- restore the defaults for whatever spec runs next

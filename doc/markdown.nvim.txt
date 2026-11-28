@@ -567,7 +567,7 @@ Gateable feature names (also returned by `require("markdown.config")
 .features()`):
     keymaps  fold  hl  link_hl  fenced_fix  fenced_scope  tableview  refs
     links  toc  table  render  preview  mdview  create  headline_spacing  scope
-    list  image  underline_headings  table_wrap  hover
+    list  image  underline_headings  table_wrap  hover  hr_completion_guard
 
 A disabled `:Markdown` subcommand drops out of completion and reports if
 invoked; disabled keymaps and autocmds are never installed. The legacy

@@ -45,6 +45,7 @@ local FEATURES = {
   "hover",
   "headings",
   "format",
+  "hr_completion_guard",
 }
 
 local FEATURE_SET = {}

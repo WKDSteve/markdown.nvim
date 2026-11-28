@@ -101,3 +101,19 @@ cycle over.
   `render.checkboxes.cancelled` (default `☒`), `menu.checkbox`
 - **Browser preview:** mdview.nvim draws only `[ ]` and `[x]` as boxes (comrak's task
   list); `[~]` shows as literal text there
+
+## No completion menu on a thematic break
+
+Typing `---` to draw a horizontal rule used to leave the completion menu
+open (blink.cmp does not count `-` as a keyword character, so the word sources
+list everything), and the `<CR>` meant to end the line accepted the first item.
+While the cursor line is nothing but a thematic break (`---`, `***`, `___`,
+also spaced like `- - -`, up to three spaces of indent) the guard keeps the
+menu shut: it closes an open blink.cmp, nvim-cmp or built-in popup menu and
+sets `vim.b.completion = false` so blink opens no new one. As soon as the line
+is something else, the cursor leaves it or Insert mode ends, the buffer gets
+its previous `vim.b.completion` back.
+
+- **Module:** `core/hr_completion_guard.lua`
+- **Feature name:** `hr_completion_guard` (on by default; turn it off with
+  `features = { disable = { "hr_completion_guard" } }`)

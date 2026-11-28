@@ -7,9 +7,9 @@
 --- the fold options are installed only when `enable_autocmds` is not false
 --- (mirroring the previous behavior). All augroups are cleared on every setup().
 ---
---- The five FileType handlers (TableView, refs baseline, keymaps, user commands,
---- fold) share ONE autocmd, through `lib.nvim.bindings.autocmd.dispatcher`. They
---- are independent of each other -- nothing depends on their order, and each is
+--- The FileType handlers (TableView, refs baseline, keymaps, user commands,
+--- fold, the thematic-break completion guard, ...) share ONE autocmd, through
+--- `lib.nvim.bindings.autocmd.dispatcher`. They are independent of each other -- nothing depends on their order, and each is
 --- gated on its own -- so this is about what a re-`setup()` does, not speed: a
 --- handler whose feature is now off is taken back out (a plain autocmd behind a
 --- gate that is false is simply never touched again, and stays), and the
@@ -104,11 +104,13 @@ local function apply_to_already_loaded(cfg)
   local render = ((cfg.table or {}).render or {}).enabled
     and require("markdown.config").feature_enabled("table")
   local native = (cfg.render or {}).enabled and require("markdown.config").feature_enabled("render")
+  local hr_guard = require("markdown.config").feature_enabled("hr_completion_guard")
   for _, bufnr in ipairs(api.nvim_list_bufs()) do
     if api.nvim_buf_is_loaded(bufnr) and is_md(vim.bo[bufnr].filetype) then
       if truncate then pcall(require("markdown.core.table_truncate").enable, bufnr) end
       if render then pcall(require("markdown.core.table_render").enable, bufnr) end
       if native then pcall(require("markdown.core.render").enable, bufnr) end
+      if hr_guard then pcall(require("markdown.core.hr_completion_guard").attach, bufnr) end
       local ok, err = pcall(function()
         if cfg.enable_autocmds ~= false then
           keymaps().apply(bufnr)
@@ -330,6 +332,16 @@ function M.setup(cfg)
         pattern = { "*.md", "*.markdown", "*.mdx" },
         desc = "[markdown.nvim] links: sanitize link targets on save",
       }
+    )
+  end
+
+  -- No completion menu while the cursor line is a thematic break (`---`), so
+  -- the <CR> that ends it starts a new line instead of accepting an item.
+  if feat("hr_completion_guard") then
+    on_filetype(
+      "hr_completion_guard",
+      "[markdown.nvim] hr completion guard: no completion menu on a thematic break",
+      function(ctx) require("markdown.core.hr_completion_guard").attach(ctx.buf) end
     )
   end
 
