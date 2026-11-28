@@ -134,9 +134,12 @@ return function(H)
 
   -- A value of the buffer's own survives -------------------------------------------
   do
+    local zero_active = false
     local buf = buffer()
     vim.b[buf].completion = true
-    local s = run("i***<F12>")
+    vim.keymap.set("i", "<F9>", function() zero_active = guard.active(0) end, { buffer = buf })
+    local s = run("i***<F9><F12>")
+    ok(zero_active, "active(0) means the current buffer")
     eq(s[1].completion, false, "held while on the break")
     eq(vim.b[buf].completion, true, "the buffer's own `true` comes back")
     vim.b[buf].completion = nil
@@ -180,6 +183,7 @@ return function(H)
     autocmds.setup(config.get())
     local buf = H.scratch("markdown")
     ok(guard.is_attached(buf), "a markdown buffer gets the guard by default")
+    ok(guard.is_attached(0), "0 means the current buffer")
     local lua_buf = H.scratch("lua")
     ok(not guard.is_attached(lua_buf), "a lua buffer does not")
 

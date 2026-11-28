@@ -38,6 +38,14 @@ local attached = {}
 ---@type table<integer, any>
 local held = {}
 
+---@internal
+---@param buf? integer
+---@return integer
+local function resolve(buf)
+  if buf == nil or buf == 0 then return api.nvim_get_current_buf() end
+  return buf
+end
+
 ---Whether `line` is a Markdown thematic break: up to three spaces of indent, then at least three
 ---of the same marker (`-`, `*` or `_`), with nothing but blanks between and after them.
 ---@param line string
@@ -104,7 +112,7 @@ end
 ---Whether the guard currently keeps completion off in `buf`.
 ---@param buf? integer  defaults to the current buffer
 ---@return boolean
-function M.active(buf) return held[buf or api.nvim_get_current_buf()] ~= nil end
+function M.active(buf) return held[resolve(buf)] ~= nil end
 
 ---@internal
 ---Hold or release the flag for `line`, the cursor line of `buf`.
@@ -136,14 +144,6 @@ end
 local function check_now(buf)
   if api.nvim_get_current_buf() ~= buf then return end
   if decide(buf, api.nvim_get_current_line()) then M.hide_menus() end
-end
-
----@internal
----@param buf? integer
----@return integer
-local function resolve(buf)
-  if buf == nil or buf == 0 then return api.nvim_get_current_buf() end
-  return buf
 end
 
 local hooked = false
@@ -224,6 +224,6 @@ end
 ---Whether the guard is installed for `buf`.
 ---@param buf? integer  defaults to the current buffer
 ---@return boolean
-function M.is_attached(buf) return attached[buf or api.nvim_get_current_buf()] ~= nil end
+function M.is_attached(buf) return attached[resolve(buf)] ~= nil end
 
 return M
