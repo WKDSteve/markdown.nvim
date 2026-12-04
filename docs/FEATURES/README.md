@@ -1,10 +1,8 @@
 # Features
 
-Markdown work in an editor splits into two halves that are usually served by
-two different plugins: rendering it prettier, and actually operating on the
-document. This one is the second half — structure, tables, links, and the
-thing under the cursor — and delegates the first to whichever renderer you
-already have.
+Commands that operate on Markdown documents: structure, tables, links and the
+thing under the cursor. Rendering is drawn natively in the buffer or delegated
+to the renderer already installed.
 
 | Area | Does |
 | --- | --- |

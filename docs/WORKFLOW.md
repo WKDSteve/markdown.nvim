@@ -1,10 +1,8 @@
 # Workflow — getting real use out of markdown.nvim day to day
 
 Every feature here is documented on its own elsewhere ([Features](FEATURES/README.md),
-[Commands](commands.md), [Keymaps](keymaps.md)). This is the different
-question: once several features exist, *how do they actually combine* while
-writing and reorganizing a real document, rather than used once and
-forgotten.
+[Commands](commands.md), [Keymaps](keymaps.md)). This page shows how they are
+used together while writing and reorganizing a document.
 
 ## Writing a new doc: TOC first, then let it ride
 
