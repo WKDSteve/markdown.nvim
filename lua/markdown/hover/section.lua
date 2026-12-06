@@ -11,7 +11,7 @@
 --- Both are registered as previews through `hover.registry` (see
 --- `markdown.hover`), so the framework reaches them without knowing this file
 --- exists — and without markdown.nvim installed it simply falls back to
---- showing the file's first lines, which is the honest answer when nothing
+--- showing the file's first lines, which is the correct answer when nothing
 --- present can resolve a fragment.
 
 local M = {}
