@@ -79,7 +79,7 @@ return function(H)
 
   do
     -- Relative targets resolve against the DOCUMENT's directory, not the cwd
-    -- -- the whole point, and the easiest thing to get wrong.
+    -- -- the point, and the easiest thing to get wrong.
     local t = classify.classify("notes.txt", doc)
     eq(t.type, "file", "classify: existing sibling file")
     ok(t.path:match("notes%.txt$") ~= nil, "classify: resolved next to the document")
