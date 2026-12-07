@@ -44,6 +44,7 @@ local commands = {
   list = module_command("list", true),
   image = module_command("image"),
   export = module_command("export"),
+  copy = module_command("copy"),
   headings = module_command("headings", true),
   -- `nested = true`: `format` takes an open-ended run of ops/flags, so every
   -- slot after the first should keep offering the same candidate set (like

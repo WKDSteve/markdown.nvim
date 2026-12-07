@@ -328,6 +328,10 @@ local SUBARG_DESC = {
     "File to export; default: the current buffer",
     rest = "Not used: export takes a kind and a file",
   },
+  copy = {
+    "Format: html (rich text: HTML next to the Markdown as plain text; the only one, default)",
+    rest = "Not used: copy takes a single format",
+  },
   headings = {
     "Action: format (normalize the heading text)",
     rest = "Option: emphasis=, hashes=, whitespace=, punctuation=, capitalize=",

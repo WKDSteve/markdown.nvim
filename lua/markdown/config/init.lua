@@ -40,6 +40,7 @@ local FEATURES = {
   "list",
   "image",
   "export",
+  "copy",
   "underline_headings",
   "table_wrap",
   "hover",

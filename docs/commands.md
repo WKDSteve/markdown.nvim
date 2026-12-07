@@ -376,6 +376,24 @@ own `create_chain` — markdown.nvim neither knows nor names one. Without
 pdfport.nvim installed, or without an available markdown producer (no
 pandoc/PDF engine), reports a warning instead of erroring.
 
+## `:Markdown copy`
+
+```vim
+:Markdown copy html                      " the buffer onto the clipboard as rich text
+:'<,'>Markdown copy html                 " only the selected lines
+```
+
+Puts the lines onto the system clipboard the way a browser copies out of a
+rendered page: as HTML, next to the Markdown as plain text. A paste into a
+ticket field, a mail or a chat then keeps links, lists, tables and code
+blocks instead of showing `[text](url)`. `html` is the only format today, and
+the default when none is given. The conversion is lib.nvim's
+`lib.lua.markdown_html` and the write `lib.nvim.cross.copy_html_to_clipboard`:
+Windows and WSL through PowerShell (HTML and text), Linux through
+`wl-copy`/`xclip` (HTML only); macOS has no HTML clipboard tool and the
+command says so. An older lib.nvim without these modules is reported, not an
+error.
+
 ## `:Markdown gaps`
 
 ```vim
