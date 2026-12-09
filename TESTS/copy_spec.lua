@@ -163,6 +163,21 @@ return function(H)
       "https://h.org",
       "plain_lines: an autolink as the text is the URL itself"
     )
+    eq(
+      plain({
+        'See [Ticket 123] and [docs](https://x.org/a), [Foo](https://w.org/wiki/Foo_(bar)), [t](https://y.org "Title") `[c](https://z.org)`',
+        "~~~",
+        "![kept](a.png)",
+        "~~~",
+      }),
+      table.concat({
+        "See [Ticket 123] and docs (https://x.org/a), Foo (https://w.org/wiki/Foo_(bar)), t (https://y.org) `[c](https://z.org)`",
+        "~~~",
+        "![kept](a.png)",
+        "~~~",
+      }, "|"),
+      "plain_lines: a bracket before a link, parentheses in a target, a title, a code span, a ~~~ fence"
+    )
 
     reset()
     buffer({ "See [the docs](https://example.com).", "", "- one" })

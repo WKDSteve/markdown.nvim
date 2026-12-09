@@ -35,36 +35,57 @@ local function strip_angle(text)
   return inner or text
 end
 
+--- The target of a link as written in its parentheses: without the brackets of `<target>` and without a title
+--- (`(url "Title")`, `(url 'Title')`, `(url (Title))`).
+---@param inner string what stands between the parentheses
+---@return string
+local function link_target(inner)
+  local t = vim.trim(inner)
+  local angled = t:match("^(%b<>)")
+  if angled then return angled:sub(2, -2) end
+  return t:match("^(%S+)%s+[\"'(]") or t
+end
+
+--- One line outside a fence with its links written out. The text of a link holds no bracket (`[a] and [b](u)` is
+--- the link `b`), the target may hold balanced parentheses (`wiki/Foo_(bar)`), and a code span stays as it is.
+---@param line string
+---@return string
+local function plain_line(line)
+  local parts = {}
+  local pos = 1
+  while pos <= #line do
+    local s, e = line:find("(`+).-%1", pos)
+    local before = s and line:sub(pos, s - 1) or line:sub(pos)
+    before = before:gsub("(!?)%[([^%[%]]*)%](%b())", function(_, text, paren)
+      local target = link_target(paren:sub(2, -2))
+      if target == "" then return nil end
+      text = vim.trim(text)
+      if text == "" or strip_angle(text) == target then return target end
+      return ("%s (%s)"):format(text, target)
+    end)
+    before = before:gsub("<(https?://[^%s>]+)>", "%1")
+    parts[#parts + 1] = before
+    if not s then break end
+    parts[#parts + 1] = line:sub(s, e)
+    pos = e + 1
+  end
+  return table.concat(parts)
+end
+
 --- The lines with every inline Markdown link written out: `[text](target)` becomes `text (target)`, or the target
 --- alone when the text is empty or the target itself; an image `![alt](src)` the same. An autolink `<https://…>`
---- loses its brackets. Fenced code blocks stay as they are (`core.link_scan` skips them).
+--- loses its brackets. Fenced code blocks (``` or ~~~) and code spans stay as they are.
 ---@param lines string[]
 ---@return string[]
 function M.plain_lines(lines)
-  local out = vim.deepcopy(lines)
-  local by_line = {}
-  for _, link in ipairs(require("markdown.core.link_scan").from_lines(lines)) do
-    if link.kind == "mdlink" then
-      by_line[link.lnum] = by_line[link.lnum] or {}
-      table.insert(by_line[link.lnum], link)
-    end
-  end
+  local out = {}
   local in_fence = false
-  for i, line in ipairs(out) do
-    if line:match("^%s*[`~][`~][`~]") then in_fence = not in_fence end
-    local links = by_line[i]
-    if links then
-      -- Right to left, so the byte columns of the links before stay valid.
-      table.sort(links, function(a, b) return a.col > b.col end)
-      for _, link in ipairs(links) do
-        local text = vim.trim(link.text or "")
-        local target = link.target
-        local plain = (text == "" or strip_angle(text) == target) and target
-          or ("%s (%s)"):format(text, target)
-        line = line:sub(1, link.col) .. plain .. line:sub(link.col_end + 2)
-      end
+  for i, line in ipairs(lines) do
+    if line:match("^%s*[`~][`~][`~]") then
+      in_fence = not in_fence
+    elseif not in_fence then
+      line = plain_line(line)
     end
-    if not in_fence then line = line:gsub("<(https?://[^%s>]+)>", "%1") end
     out[i] = line
   end
   return out
