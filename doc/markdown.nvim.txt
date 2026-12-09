@@ -962,7 +962,7 @@ is deleted.
     preview            Start/stop mdview.nvim            |:Markdown-render|
     mdview             Open file via mdview.nvim         |:Markdown-render|
     export             Export to PDF via pdfport.nvim    |:Markdown-export|
-    copy               Buffer/selection as rich text     |:Markdown-copy|
+    copy               Buffer/selection to clipboard     |:Markdown-copy|
     create             Create files for link targets     |:Markdown-create|
     headline_spacing   Enforce section separators   |:Markdown-headline-spacing|
     scope              Toggle fenced-block scope         |:Markdown-scope|
@@ -1269,13 +1269,20 @@ is deleted.
   handler offers the same pdfport path (see |markdown.nvim-keymaps-handler|).
 
                                                            *:Markdown-copy*
-:[range]Markdown copy [html]
+:[range]Markdown copy [html|plain|raw]
 
-  Put the buffer (or the lines of [range]) onto the system clipboard as rich
-  text: HTML next to the Markdown as plain text, the way a browser copies out
-  of a rendered page. A paste into a ticket field, a mail or a chat keeps
-  links, lists, tables and code blocks. `html` is the only (and default)
-  format. Uses lib.nvim's `lib.lua.markdown_html` and
+  Put the buffer (or the lines of [range]) onto the system clipboard.
+
+  html   (default) Rich text: HTML next to the Markdown as plain text, the
+         way a browser copies out of a rendered page. A paste into a ticket
+         field, a mail or a chat keeps links, lists, tables and code blocks.
+  plain  The Markdown with every link written out: `[text](url)` becomes
+         `text (url)`, or just `url` when the text is empty or the URL
+         itself; images likewise, `<url>` loses its brackets. Fenced code
+         blocks stay as they are. For fields that take plain text only.
+  raw    The lines as they are.
+
+  `html` uses lib.nvim's `lib.lua.markdown_html` and
   `lib.nvim.cross.copy_html_to_clipboard`: PowerShell on Windows and WSL
   (HTML and text), `wl-copy`/`xclip` on Linux (HTML only). macOS has no HTML
   clipboard tool; the command warns there, and with a lib.nvim too old to

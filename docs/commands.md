@@ -381,13 +381,24 @@ pandoc/PDF engine), reports a warning instead of erroring.
 ```vim
 :Markdown copy html                      " the buffer onto the clipboard as rich text
 :'<,'>Markdown copy html                 " only the selected lines
+:Markdown copy plain                     " links written out: [text](url) -> text (url)
+:Markdown copy raw                       " the lines as they are
 ```
 
-Puts the lines onto the system clipboard the way a browser copies out of a
-rendered page: as HTML, next to the Markdown as plain text. A paste into a
-ticket field, a mail or a chat then keeps links, lists, tables and code
-blocks instead of showing `[text](url)`. `html` is the only format today, and
-the default when none is given. The conversion is lib.nvim's
+Three formats:
+
+- **`html`** (the default) puts the lines onto the system clipboard the way a
+  browser copies out of a rendered page: as HTML, next to the Markdown as
+  plain text. A paste into a ticket field, a mail or a chat then keeps links,
+  lists, tables and code blocks instead of showing `[text](url)`.
+- **`plain`** copies the Markdown with every link written out:
+  `[the docs](https://example.com)` becomes `the docs (https://example.com)`,
+  and a link whose text is empty or the URL itself becomes the bare URL.
+  Images go the same way, and `<https://…>` loses its brackets. Fenced code
+  blocks stay as they are. For fields that take plain text only.
+- **`raw`** copies the lines as they are.
+
+For `html`, the conversion is lib.nvim's
 `lib.lua.markdown_html` and the write `lib.nvim.cross.copy_html_to_clipboard`:
 Windows and WSL through PowerShell (HTML and text), Linux through
 `wl-copy`/`xclip` (HTML only); macOS has no HTML clipboard tool and the

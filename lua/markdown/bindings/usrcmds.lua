@@ -329,7 +329,7 @@ local SUBARG_DESC = {
     rest = "Not used: export takes a kind and a file",
   },
   copy = {
-    "Format: html (HTML next to the Markdown as plain text; the default)",
+    "Format: html (rich text, default), plain (links as text (url)) or raw",
     rest = "Not used: copy takes a single format",
   },
   headings = {

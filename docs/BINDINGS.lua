@@ -665,8 +665,8 @@ return {
         desc = "Delegates to pdfport.nvim's create() (optional host); default sub is pdf",
       },
       {
-        name = "[range]Markdown copy [html]",
-        desc = "The buffer or the selected lines onto the clipboard as rich text (HTML + the Markdown as plain text)",
+        name = "[range]Markdown copy [html|plain|raw]",
+        desc = "The buffer or the selected lines onto the clipboard: rich text (default), links written out as text (url), or as they are",
       },
       {
         name = "Markdown gaps",

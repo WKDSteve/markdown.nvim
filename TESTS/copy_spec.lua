@@ -124,5 +124,73 @@ return function(H)
     eq(copy.complete("h")[1], "html", "complete: html")
   end
 
+  -- plain and raw ---------------------------------------------------------------
+  do
+    local CLIPBOARD = "markdown.util.clipboard"
+    local saved_clipboard = package.loaded[CLIPBOARD]
+    local texts, accept = {}, true
+    package.loaded[CLIPBOARD] = {
+      copy = function(text)
+        texts[#texts + 1] = text
+        return accept
+      end,
+    }
+
+    local function plain(lines) return table.concat(copy.plain_lines(lines), "|") end
+    eq(
+      plain({
+        "See [the docs](https://example.com/a.htm#X) and [x](https://b.org).",
+        "Same: [https://c.org](https://c.org), empty: [](https://d.org), auto: <https://e.org>.",
+        "Image: ![shot](./img/a.png), path: [notes](./notes.md)",
+        "```",
+        "[kept](https://f.org) <https://g.org>",
+        "```",
+        "no link here",
+      }),
+      table.concat({
+        "See the docs (https://example.com/a.htm#X) and x (https://b.org).",
+        "Same: https://c.org, empty: https://d.org, auto: https://e.org.",
+        "Image: shot (./img/a.png), path: notes (./notes.md)",
+        "```",
+        "[kept](https://f.org) <https://g.org>",
+        "```",
+        "no link here",
+      }, "|"),
+      "plain_lines: links written out, code fences untouched"
+    )
+    eq(
+      plain({ "[<https://h.org>](https://h.org)" }),
+      "https://h.org",
+      "plain_lines: an autolink as the text is the URL itself"
+    )
+
+    reset()
+    buffer({ "See [the docs](https://example.com).", "", "- one" })
+    copy.run({ "plain" })
+    eq(texts[1], "See the docs (https://example.com).\n\n- one", "plain: the written-out text")
+    eq(#calls, 0, "plain: not the HTML writer")
+    ok(
+      infos[1] and infos[1]:find("3 line(s) copied with the links written out", 1, true),
+      "plain: says what it copied"
+    )
+
+    reset()
+    copy.run({ "raw" }, { range = 2, line1 = 1, line2 = 1 })
+    eq(texts[2], "See [the docs](https://example.com).", "raw: the lines as they are")
+    ok(infos[1] and infos[1]:find("copied as they are", 1, true), "raw: says what it copied")
+
+    reset()
+    accept = false
+    copy.run({ "raw" })
+    ok(
+      warnings[1] and warnings[1]:find("no clipboard provider", 1, true),
+      "raw: a failed write is reported"
+    )
+    eq(#infos, 0, "raw: no success message on failure")
+
+    eq(table.concat(copy.complete(""), ","), "html,plain,raw", "complete: all three formats")
+    package.loaded[CLIPBOARD] = saved_clipboard
+  end
+
   package.loaded[CLIP] = saved_clip
 end
