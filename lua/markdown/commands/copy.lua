@@ -80,21 +80,24 @@ end
 local function is_word(c) return c ~= "" and c:match("[%w]") ~= nil end
 
 --- `**a**`, `__a__`, `*a*`, `_a_`, `~~a~~` without their marks. A mark next to a space on its inside is no emphasis
---- (`a * b * c`), and an underscore inside a word is none either (`snake_case_name`).
+--- (`a * b * c`, the marker of a list item `* a`), and an underscore inside a word is none either (`snake_case_name`).
+--- The pattern itself asks for the non-space on both insides, so a mark it passes over is still free to open the next.
 ---@param text string
 ---@return string
 local function strip_emphasis(text)
   for _, mark in ipairs({ "~~", "%*%*%*", "___", "%*%*", "__", "%*", "_" }) do
     local char = mark:sub(-1)
+    local c = char == "*" and "%*" or char
+    local edge, body = "[^%s" .. c .. "]", "[^" .. c .. "]"
     local underscore = char == "_"
-    local inside = "([^" .. (char == "*" and "%*" or char) .. "]-)"
-    text = text:gsub("()" .. mark .. inside .. mark .. "()", function(s, inner, e)
-      if inner == "" or inner:match("^%s") or inner:match("%s$") then return nil end
-      if underscore and (is_word(text:sub(s - 1, s - 1)) or is_word(text:sub(e, e))) then
-        return nil
-      end
-      return inner
-    end)
+    for _, inside in ipairs({ edge .. body .. "-" .. edge, edge }) do
+      text = text:gsub("()" .. mark .. "(" .. inside .. ")" .. mark .. "()", function(s, inner, e)
+        if underscore and (is_word(text:sub(s - 1, s - 1)) or is_word(text:sub(e, e))) then
+          return nil
+        end
+        return inner
+      end)
+    end
   end
   return text
 end
@@ -128,13 +131,7 @@ local function plain_line(line)
     title = title:gsub("%s+#+%s*$", ""):gsub("%s+$", "")
     line = indent .. strip_emphasis(title)
   else
-    -- A list marker `* ` is no emphasis: keep it out of the rules.
-    local marker, body = line:match("^(%s*[%*%-+]%s+)(.*)$")
-    if marker then
-      line = marker .. strip_emphasis(body)
-    else
-      line = strip_emphasis(line)
-    end
+    line = strip_emphasis(line)
   end
   return release(line, held)
 end

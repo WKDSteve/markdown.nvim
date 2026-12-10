@@ -198,6 +198,11 @@ return function(H)
       "```|**in**|```|after",
       "plain_lines: a fence closes only on a run as long as its own"
     )
+    eq(
+      plain({ "> * item *x*", "a * b *c* and _d_ __e__ *f *g*" }),
+      "> * item x|a * b c and d e *f g",
+      "plain_lines: a mark with a space inside it does not swallow the emphasis after it"
+    )
 
     reset()
     buffer({ "See [the docs](https://example.com).", "", "- one" })
