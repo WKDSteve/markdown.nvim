@@ -2,7 +2,8 @@
 --- `:Markdown copy {html|plain|raw}`: the buffer, or the lines of a range, onto the clipboard.
 --- `html` copies rich text -- HTML next to the Markdown as plain text, the way a browser copies out of a rendered
 --- page. A paste into a ticket, a mail or a chat then keeps links, lists and tables instead of showing `[text](url)`.
---- `plain` copies the Markdown with each link written out as `text (url)`, for fields that take plain text only.
+--- `plain` copies plain text: each link written out as `text (url)`, the marks of headings, emphasis and code gone,
+--- for fields and files that take plain text only.
 --- `raw` copies the lines as they are.
 ---
 --- The conversion is `lib.lua.markdown_html` and the clipboard write `lib.nvim.cross.copy_html_to_clipboard`
@@ -46,47 +47,126 @@ local function link_target(inner)
   return t:match("^(%S+)%s+[\"'(]") or t
 end
 
---- One line outside a fence with its links written out. The text of a link holds no bracket (`[a] and [b](u)` is
---- the link `b`), the target may hold balanced parentheses (`wiki/Foo_(bar)`), and a code span stays as it is.
+-- Text that the emphasis rules must not touch (a code span, an escaped character, a link target) waits in a
+-- placeholder of control characters, which no Markdown rule matches, and is put back at the end of the line.
+local HOLD_OPEN, HOLD_CLOSE = "\1", "\2"
+
+---@param held string[]
+---@param text string
+---@return string
+local function hold(held, text)
+  held[#held + 1] = text
+  return HOLD_OPEN .. #held .. HOLD_CLOSE
+end
+
+---@param text string
+---@param held string[]
+---@return string
+local function release(text, held)
+  -- A link's text can hold a code span or an escape, so a released piece can hold placeholders itself.
+  for _ = 1, 4 do
+    local n
+    text, n = text:gsub(
+      HOLD_OPEN .. "(%d+)" .. HOLD_CLOSE,
+      function(i) return held[tonumber(i)] end
+    )
+    if n == 0 then break end
+  end
+  return text
+end
+
+---@param c string one character or ""
+---@return boolean
+local function is_word(c) return c ~= "" and c:match("[%w]") ~= nil end
+
+--- `**a**`, `__a__`, `*a*`, `_a_`, `~~a~~` without their marks. A mark next to a space on its inside is no emphasis
+--- (`a * b * c`), and an underscore inside a word is none either (`snake_case_name`).
+---@param text string
+---@return string
+local function strip_emphasis(text)
+  for _, mark in ipairs({ "~~", "%*%*%*", "___", "%*%*", "__", "%*", "_" }) do
+    local char = mark:sub(-1)
+    local underscore = char == "_"
+    local inside = "([^" .. (char == "*" and "%*" or char) .. "]-)"
+    text = text:gsub("()" .. mark .. inside .. mark .. "()", function(s, inner, e)
+      if inner == "" or inner:match("^%s") or inner:match("%s$") then return nil end
+      if underscore and (is_word(text:sub(s - 1, s - 1)) or is_word(text:sub(e, e))) then
+        return nil
+      end
+      return inner
+    end)
+  end
+  return text
+end
+
+--- One line outside a fence as plain text: links written out, the marks of a heading, of emphasis, of a code span and
+--- of an escape gone. The text of a link holds no bracket (`[a] and [b](u)` is the link `b`), the target may hold
+--- balanced parentheses (`wiki/Foo_(bar)`), and what stands in a code span stays as it is.
 ---@param line string
 ---@return string
 local function plain_line(line)
-  local parts = {}
-  local pos = 1
-  while pos <= #line do
-    local s, e = line:find("(`+).-%1", pos)
-    local before = s and line:sub(pos, s - 1) or line:sub(pos)
-    before = before:gsub("(!?)%[([^%[%]]*)%](%b())", function(_, text, paren)
-      local target = link_target(paren:sub(2, -2))
-      if target == "" then return nil end
-      text = vim.trim(text)
-      if text == "" or strip_angle(text) == target then return target end
-      return ("%s (%s)"):format(text, target)
-    end)
-    before = before:gsub("<(https?://[^%s>]+)>", "%1")
-    parts[#parts + 1] = before
-    if not s then break end
-    parts[#parts + 1] = line:sub(s, e)
-    pos = e + 1
+  local held = {}
+  -- Code spans first: what they hold is literal, a link in one stays a link.
+  line = line:gsub("(`+)(.-)%1", function(_, code) return hold(held, vim.trim(code)) end)
+  line = line:gsub("\\(%p)", function(c) return hold(held, c) end)
+  line = line:gsub("(!?)%[([^%[%]]*)%](%b())", function(_, text, paren)
+    local target = link_target(paren:sub(2, -2))
+    if target == "" then return nil end
+    text = vim.trim(text)
+    if text == "" or strip_angle(release(text, held)) == target then return hold(held, target) end
+    return text .. " (" .. hold(held, target) .. ")"
+  end)
+  line = line:gsub("<(https?://[^%s>]+)>", function(url) return hold(held, url) end)
+
+  local indent, rest = line:match("^(%s*)(.*)$")
+  local hashes, title = rest:match("^(#+)%s+(.-)$")
+  if not hashes then
+    hashes, title = rest:match("^(#+)$"), ""
   end
-  return table.concat(parts)
+  if hashes and #hashes <= 6 and #indent <= 3 then
+    -- A closing run of `#` belongs to the heading, not to its title.
+    title = title:gsub("%s+#+%s*$", ""):gsub("%s+$", "")
+    line = indent .. strip_emphasis(title)
+  else
+    -- A list marker `* ` is no emphasis: keep it out of the rules.
+    local marker, body = line:match("^(%s*[%*%-+]%s+)(.*)$")
+    if marker then
+      line = marker .. strip_emphasis(body)
+    else
+      line = strip_emphasis(line)
+    end
+  end
+  return release(line, held)
 end
 
---- The lines with every inline Markdown link written out: `[text](target)` becomes `text (target)`, or the target
---- alone when the text is empty or the target itself; an image `![alt](src)` the same. An autolink `<https://…>`
---- loses its brackets. Fenced code blocks (``` or ~~~) and code spans stay as they are.
+--- The lines as plain text for a field or a file where Markdown means nothing. Every inline link is written out:
+--- `[text](target)` becomes `text (target)`, or the target alone when the text is empty or the target itself; an
+--- image `![alt](src)` the same, and an autolink `<https://…>` loses its brackets. A heading loses its `#`, emphasis
+--- (`**`, `__`, `*`, `_`, `~~`) and a code span its marks, an escape `\*` its backslash. Lists, task boxes, quotes and
+--- tables stay, they read as text. A fenced code block (``` or ~~~) loses its fence lines; what it holds stays as it is.
 ---@param lines string[]
 ---@return string[]
 function M.plain_lines(lines)
   local out = {}
-  local in_fence = false
-  for i, line in ipairs(lines) do
-    if line:match("^%s*[`~][`~][`~]") then
-      in_fence = not in_fence
-    elseif not in_fence then
-      line = plain_line(line)
+  local fence = nil ---@type string|nil
+  for _, line in ipairs(lines) do
+    local run = line:match("^%s*(```+)") or line:match("^%s*(~~~+)")
+    if fence then
+      if
+        run
+        and run:sub(1, 1) == fence:sub(1, 1)
+        and #run >= #fence
+        and line:match("^%s*[`~]+%s*$")
+      then
+        fence = nil
+      else
+        out[#out + 1] = line
+      end
+    elseif run then
+      fence = run
+    else
+      out[#out + 1] = plain_line(line)
     end
-    out[i] = line
   end
   return out
 end
@@ -120,7 +200,7 @@ local subcommands = {
 -- What the success message says each format put on the clipboard.
 local copied_as = {
   html = "as rich text",
-  plain = "with the links written out",
+  plain = "as plain text",
   raw = "as they are",
 }
 

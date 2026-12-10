@@ -185,7 +185,7 @@ buffer-local.
 | `:Markdown list [headings] [%\|cwd\|<file>]` | List headings in a picker and jump to the chosen one |
 | `:Markdown image [paste\|screenshot]` | Delegates to images.nvim's `:Image paste/screenshot` (optional host); default sub is `paste` |
 | `:Markdown export [pdf] [path]` | Delegates to pdfport.nvim's `create()` (optional host); default sub is `pdf` |
-| `:[range]Markdown copy [html\|plain\|raw]` | The buffer or the selected lines onto the clipboard: rich text (default), links written out as `text (url)`, or as they are |
+| `:[range]Markdown copy [html\|plain\|raw]` | The buffer or the selected lines onto the clipboard: rich text (default), plain text with links as `text (url)`, or as they are |
 | `:Markdown gaps` | Check for skipped heading levels; offers to fix them |
 | `:Markdown headings format [emphasis=\|hashes=\|whitespace=\|punctuation=\|capitalize=]` | Normalize heading text (markers, whitespace, capitalization); range-aware |
 

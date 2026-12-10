@@ -666,7 +666,7 @@ return {
       },
       {
         name = "[range]Markdown copy [html|plain|raw]",
-        desc = "The buffer or the selected lines onto the clipboard: rich text (default), links written out as text (url), or as they are",
+        desc = "The buffer or the selected lines onto the clipboard: rich text (default), plain text with links as text (url), or as they are",
       },
       {
         name = "Markdown gaps",

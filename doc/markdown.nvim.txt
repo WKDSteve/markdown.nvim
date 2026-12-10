@@ -1276,10 +1276,14 @@ is deleted.
   html   (default) Rich text: HTML next to the Markdown as plain text, the
          way a browser copies out of a rendered page. A paste into a ticket
          field, a mail or a chat keeps links, lists, tables and code blocks.
-  plain  The Markdown with every link written out: `[text](url)` becomes
-         `text (url)`, or just `url` when the text is empty or the URL
-         itself; images likewise, `<url>` loses its brackets. Fenced code
-         blocks stay as they are. For fields that take plain text only.
+  plain  Plain text, for fields and files where Markdown means nothing.
+         Every link is written out: `[text](url)` becomes `text (url)`, or
+         just `url` when the text is empty or the URL itself; images
+         likewise, `<url>` loses its brackets. Headings lose their `#`,
+         emphasis (`**`, `__`, `*`, `_`, `~~`) and code spans their marks,
+         an escape `\*` its backslash. Lists, task boxes, quotes and tables
+         stay. A fenced code block loses its fence lines, its content stays
+         as it is.
   raw    The lines as they are.
 
   `html` uses lib.nvim's `lib.lua.markdown_html` and
