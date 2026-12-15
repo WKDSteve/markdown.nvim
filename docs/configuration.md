@@ -189,7 +189,8 @@ require("markdown").setup({
   -- wrap.enabled = true makes plain :Markdown table format / <leader>mtf /
   -- table mode wrap at wrap.max (40 when unset); see docs/table-wrap.md.
   table = {
-    -- formats = { "gfm" }, -- "gfm" | "org" | "box": table formats found in documents (:Markdown table convert)
+    -- formats = { "gfm" }, -- table formats found in documents (:Markdown table convert):
+    --   "gfm" | "org" | "box" | "grid" | "psql" | "rst" | "wiki" | "asciidoc" | "latex" | "html"
     -- popup = true, -- CursorHold in a table cell: float with its content (false = off)
     -- render = { enabled = false, border = "single", cursor = "row", pad = 1, min_width = 6, max_width = nil,
     --            row_separator = "auto", debounce_ms = 80 }, -- virtual grid rendering that fits the window

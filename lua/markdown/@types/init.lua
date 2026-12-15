@@ -133,6 +133,9 @@
 ---@field picker "auto"|"builtin" # "auto": pickers.nvim when it can show switchable previews, else the built-in chooser.
 ---@field style "grid"|"markdown" # How the "table only" preview is drawn. Default "grid".
 
+--- A table format looked for inside documents (`table.formats`); the embedded formats of `markdown.tables.registry`.
+---@alias Mkdn.TableFormat "gfm"|"org"|"box"|"grid"|"psql"|"rst"|"wiki"|"asciidoc"|"latex"|"html"
+
 ---@class Mkdn.TableConfig
 ---@field header_align Mkdn.TableAlign # Default header-row alignment for `:Markdown table format`.
 ---@field entry_align Mkdn.TableAlign # Default body-row alignment.
@@ -142,7 +145,7 @@
 ---@field truncate Mkdn.TableTruncateConfig # Display-only cell truncation (`:Markdown table truncate`).
 ---@field list Mkdn.TableListConfig # `:Markdown table list` (picker over the tables of a scope).
 ---@field render Mkdn.TableRenderConfig # Virtual grid rendering that fits the window (`:Markdown table render`).
----@field formats string[] # Table formats looked for in documents: "gfm" | "org" | "box". Default { "gfm" }.
+---@field formats Mkdn.TableFormat[] # Table formats looked for in documents. Default { "gfm" }.
 ---@field popup boolean # CursorHold float with the content of the cell under the cursor. Default true; false opts out.
 
 ---@class Mkdn.TableViewConfig
