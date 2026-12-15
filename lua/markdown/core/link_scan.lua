@@ -23,12 +23,44 @@ local function trim(s)
   return (s:gsub("^%s*(.-)%s*$", "%1"))
 end
 
+--- The destination of an inline link from what its parentheses hold: an angle-bracketed
+--- destination loses its brackets, a title (`"…"`, `'…'`, `(…)`) after it is not part of it.
 ---@internal
----@param s string
+---@param inner string
 ---@return string
-local function strip_angle_brackets(s)
-  if s:match("^<.+>$") then return s:sub(2, -2) end
-  return s
+local function link_target(inner)
+  local t = trim(inner)
+  local angled = t:match("^(%b<>)")
+  if angled then return angled:sub(2, -2) end
+  return t:match("^(%S+)%s+[\"'(]") or t
+end
+
+--- Byte ranges of the code spans on a line: what a code span holds is literal, a link in one
+--- is not a link.
+---@internal
+---@param line string
+---@return integer[][]
+local function code_spans(line)
+  local spans = {}
+  local from = 1
+  while true do
+    local s, e = line:find("(`+).-%1", from)
+    if not s then break end
+    spans[#spans + 1] = { s, e }
+    from = e + 1
+  end
+  return spans
+end
+
+---@internal
+---@param ranges integer[][]
+---@param pos integer
+---@return boolean
+local function inside(ranges, pos)
+  for _, r in ipairs(ranges) do
+    if pos >= r[1] and pos <= r[2] then return true end
+  end
+  return false
 end
 
 ---@internal
@@ -46,17 +78,20 @@ function M.from_line(line, lnum)
 
   -- Markdown inline links: [text](target). Record covered byte ranges so the
   -- bare-URL pass does not re-report a URL that is already a link target.
+  -- The text of a link holds no bracket (`[a] and [b](u)` is one link, `[b](u)`), and its
+  -- parentheses are balanced (`(…/Foo_(bar))` keeps the inner pair).
+  local code = code_spans(line)
   local covered = {}
   local from = 1
   while true do
-    local s, e, text, target = line:find("%[(.-)%]%((.-)%)", from)
+    local s, e, text, paren = line:find("%[([^%[%]]*)%](%b())", from)
     if not s then break end
     -- An image link's span starts at its `!`, not at the `[`: the bang is
     -- part of the link a reader sees, and a cursor sitting on it means that
     -- image -- not "no link here".
     if s > 1 and line:sub(s - 1, s - 1) == "!" then s = s - 1 end
-    if target and target ~= "" then
-      local t = strip_angle_brackets(trim(target))
+    local t = link_target(paren:sub(2, -2))
+    if t ~= "" and not inside(code, s) then
       out[#out + 1] = {
         display = string.format("[%s](%s)", text, t),
         target = t,
@@ -75,8 +110,10 @@ function M.from_line(line, lnum)
   -- bare-URL pass and added to `covered` for the same reason inline links
   -- are: `<img src="https://…">` is one link, not a link plus a loose URL.
   for _, link in ipairs(require("markdown.core.html_links").from_line(line, lnum)) do
-    out[#out + 1] = link
-    covered[#covered + 1] = { link.col + 1, link.col_end + 1 }
+    if not inside(code, link.col + 1) then
+      out[#out + 1] = link
+      covered[#covered + 1] = { link.col + 1, link.col_end + 1 }
+    end
   end
 
   -- Bare URLs outside any covered markdown-link span.
@@ -84,14 +121,7 @@ function M.from_line(line, lnum)
   while true do
     local s, e = line:find(URL_PATTERN, us)
     if not s then break end
-    local inside = false
-    for _, r in ipairs(covered) do
-      if s >= r[1] and s <= r[2] then
-        inside = true
-        break
-      end
-    end
-    if not inside then
+    if not inside(covered, s) and not inside(code, s) then
       local url = strip_trailing_punct(line:sub(s, e))
       out[#out + 1] = {
         display = url,
