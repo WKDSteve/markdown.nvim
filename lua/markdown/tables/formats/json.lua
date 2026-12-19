@@ -159,7 +159,7 @@ function M.parse(lines)
   local registry = require("markdown.tables.registry")
   local src = table.concat(lines, "\n")
   -- a byte order mark in front of the text is no part of it
-  if src:sub(1, 3) == "\239\187\191" then src = src:sub(4) end
+  src = require("lib.lua.strings.core").strip_bom(src)
   local root, err = parse(src)
   if not root then return nil, "not JSON: " .. tostring(err) end
   if root.kind ~= "array" then return nil, "a table needs a JSON array at the top" end

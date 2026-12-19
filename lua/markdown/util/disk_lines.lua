@@ -36,9 +36,8 @@ function M.read(path)
   if final_newline then lines[#lines] = nil end
 
   local bom = false
-  if lines[1] and lines[1]:sub(1, 3) == BOM then
-    bom = true
-    lines[1] = lines[1]:sub(4)
+  if lines[1] then
+    lines[1], bom = require("lib.lua.strings.core").strip_bom(lines[1])
   end
 
   -- An unterminated last line carries no line ending, so it does not vote.
