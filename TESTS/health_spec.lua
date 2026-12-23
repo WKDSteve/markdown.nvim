@@ -86,6 +86,21 @@ return function(H)
 
   require("markdown.config").setup({})
 
+  -- nvim-web-devicons (the icon of a rendered code label) is optional: one line in both states.
+  do
+    local name = "nvim-web-devicons"
+    local loaded, preload = package.loaded[name], package.preload[name]
+    package.loaded[name] = {}
+    report = checkhealth()
+    ok(says(report.ok, name .. " found"), "an installed nvim-web-devicons is reported")
+    package.loaded[name] = nil
+    package.preload[name] = function() error("synthetic: not installed") end
+    report = checkhealth()
+    package.loaded[name], package.preload[name] = loaded, preload
+    ok(says(report.info, name .. " not installed"), "a missing nvim-web-devicons is named as info")
+    ok(not says(report.warn, name), "and is no warning")
+  end
+
   -- ── Regression: a missing lib.nvim used to crash the whole report. ──
   -- health.lua reported "lib.nvim not found" via `error_(...)` and then, a
   -- few lines later, unconditionally re-required the exact same module to

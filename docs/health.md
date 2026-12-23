@@ -7,7 +7,8 @@
 Reports the Neovim version, the link opener chain with the last open attempts (what was started, how it ended), config
 sanity, the optional host plugins (`:Markdown preview` / `mdview`, the picker backends),
 required `lib.nvim` (the `:Markdown`/`:TableView*` command layer) plus its
-optional `which-key` integration and picker-backend choice, and the
+optional `which-key` integration and picker-backend choice, whether
+`nvim-web-devicons` is there for the language icons of rendered code blocks, and the
 `fenced_scope` state (enabled ops + which fence-detection backend is active).
 
 With mdview.nvim installed it also adds an info line (never a warning) when mdview's

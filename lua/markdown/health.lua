@@ -185,6 +185,15 @@ function M.check()
     end
   end
 
+  -- Icons of the rendered code labels (core/render.lua).
+  if pcall(require, "nvim-web-devicons") then
+    ok("nvim-web-devicons found: language icons on rendered code blocks")
+  else
+    info(
+      "nvim-web-devicons not installed: rendered code blocks take their language icon from mini.icons, or show none"
+    )
+  end
+
   -- Fenced-block scope (treat ```markdown/md/mdx/… blocks as sub-documents).
   local fs = cfg.fenced_scope or {}
   if fs.enable == false then
