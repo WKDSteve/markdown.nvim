@@ -145,25 +145,21 @@ end
 ---@return string[]
 function M.plain_lines(lines)
   local out = {}
-  local fence = nil ---@type string|nil
+  local rules = require("markdown.util.fence")
+  local fence, len = nil, 0 ---@type string|nil, integer|nil
   for _, line in ipairs(lines) do
-    local run = line:match("^%s*(```+)") or line:match("^%s*(~~~+)")
+    local was_open = fence ~= nil
     if fence then
-      if
-        run
-        and run:sub(1, 1) == fence:sub(1, 1)
-        and #run >= #fence
-        and line:match("^%s*[`~]+%s*$")
-      then
+      if rules.close(line, fence, len) then
         fence = nil
       else
         out[#out + 1] = line
       end
-    elseif run then
-      fence = run
     else
-      out[#out + 1] = plain_line(line)
+      -- "```code``` and text" is a line with a code span, not the start of a block
+      fence, len = rules.open(line)
     end
+    if not was_open and not fence then out[#out + 1] = plain_line(line) end
   end
   return out
 end
