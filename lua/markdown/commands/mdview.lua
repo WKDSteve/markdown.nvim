@@ -31,6 +31,12 @@ function M.run(argv)
     return
   end
 
+  -- the path goes into a command line, which ends at a line break
+  if path:find("[\r\n]") then
+    notify.warn("mdview: a file name with a line break cannot be passed on")
+    return
+  end
+
   -- expand_path, not vim.fn.expand (SEC-34): `path` is a user-typed
   -- command argument, not a Vim cmdline special.
   vim.cmd("MDView start " .. vim.fn.fnameescape(expand_path(path)))
