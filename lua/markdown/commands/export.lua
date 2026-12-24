@@ -7,7 +7,6 @@
 
 local notify = require("markdown.util.notify").create("[markdown.commands.export]")
 local expand_path = require("lib.nvim.cross.fs.expand_path")
-local to_absolute = require("lib.nvim.cross.fs.to_absolute")
 local normkey = require("lib.nvim.fs.normkey")
 
 local M = {}
@@ -18,6 +17,14 @@ local function pdfport()
   return ok and mod or nil
 end
 
+---@param p string  A real name: `$NAME` in it is not a variable (`lib.nvim.cross.fs.to_absolute` would expand it).
+---@return string
+local function absolute_key(p)
+  return normkey(
+    require("markdown.util.path").literal(vim.fn.fnamemodify((p:gsub("\\", "/")), ":p"))
+  )
+end
+
 --- True when both paths name the same file, whatever the spelling: relative or
 --- absolute, either slash, `.`/`..` segments, a symlinked directory. A file that
 --- does not exist yet (a new, unsaved buffer) is compared by its resolved
@@ -26,7 +33,7 @@ end
 ---@param b string
 ---@return boolean
 local function same_file(a, b)
-  local ka, kb = normkey(to_absolute(a)), normkey(to_absolute(b))
+  local ka, kb = absolute_key(a), absolute_key(b)
   if vim.fn.has("win32") == 1 then
     ka, kb = ka:lower(), kb:lower()
   end
