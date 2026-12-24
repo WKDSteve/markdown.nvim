@@ -1,9 +1,9 @@
 -- `:Markdown table view browser` writes the table under the cursor as an HTML page and hands that file to the system
 -- opener chain of `markdown.util.platform` (rundll32 on Windows, `vim.ui.open` -> xdg-open / open elsewhere). The
 -- openers are recording stand-ins (`fakes`): the sheet proves the page was written and handed over, not that a browser
--- shows it. On Windows the chain names `rundll32.exe`; a `.cmd` stand-in only catches the bare name, so a `lua` step
--- strips the `.exe` before the real `platform._spawn` runs (as in cursor-action-system-opener.sheet.lua).
-local OPENERS = [[{ "rundll32", "xdg-open", "open" }]]
+-- shows it. On Windows lib.nvim starts explorer.exe or rundll32.exe by its full path, which is no stand-in's name:
+-- fixtures/windows_stand_in_argv.lua sends both to theirs.
+local OPENERS = [[{ "explorer", "rundll32", "xdg-open", "open" }]]
 
 return {
   id = "tableview.browser",
@@ -12,20 +12,16 @@ return {
   title = "markdown.nvim: :Markdown table view browser opens the table as an HTML page",
   engine = "rpc",
   sizes = { { rows = 12, cols = 100 } },
-  fakes = { "rundll32", "xdg-open", "open" },
+  fakes = { "explorer", "rundll32", "xdg-open", "open" },
   steps = {
     { lua = 'vim.opt.shortmess:append("I")' },
     { lua = 'require("markdown").setup({})', note = "the real setup (tableview commands)" },
     {
       lua = [[if vim.fn.has("win32") == 1 then
-        local platform = require("markdown.util.platform")
-        local spawn = platform._spawn
-        platform._spawn = function(argv, on_exit)
-          argv[1] = argv[1]:gsub("%.exe$", "")
-          return spawn(argv, on_exit)
-        end
+        local path = vim.fn.getcwd() .. "/TESTS/sheets/fixtures/windows_stand_in_argv.lua"
+        assert(load(table.concat(vim.fn.readfile(path), "\n"), "=windows stand-in argv"))({ "explorer", "rundll32" })
       end]],
-      note = "Windows: the bare program name, so the stand-in catches it",
+      note = "Windows: the programs by the name of their stand-in",
     },
     {
       lua = [[vim.o.swapfile = false
@@ -50,7 +46,7 @@ return {
         for _, p in ipairs(%s) do
           local calls = fp.read(vim.env.TESTING_FAKES, p)
           if #calls == 1 then
-            local page = calls[1].argv[#calls[1].argv]
+            local page = calls[1].argv[#calls[1].argv]:gsub('"', "") -- explorer gets its path in quotes
             if not page:match("tableview_[%%w_]+%%.html$") then error(p .. " got " .. page, 0) end
             local html = table.concat(vim.fn.readfile(page), "\n")
             if not (html:find("apple", 1, true) and html:find("pear", 1, true)) then error("page lacks the rows", 0) end
@@ -65,8 +61,8 @@ return {
       lua = [[_G.openers = function()
         local fp = require("testing.fake_programs")
         local list = {}
-        for _, p in ipairs({ "rundll32", "xdg-open", "open" }) do
-          for _, c in ipairs(fp.read(vim.env.TESTING_FAKES, p)) do list[#list + 1] = c.argv[#c.argv] end
+        for _, p in ipairs({ "explorer", "rundll32", "xdg-open", "open" }) do
+          for _, c in ipairs(fp.read(vim.env.TESTING_FAKES, p)) do list[#list + 1] = (c.argv[#c.argv]:gsub('"', "")) end
         end
         return list
       end
