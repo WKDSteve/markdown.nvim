@@ -146,13 +146,23 @@ local function argv_opener(name, argv, trust_exit)
   }
 end
 
+---The target for the two openers that put the value of a variable for a `$NAME` in a path, and so open another file:
+---a path with one goes to them as a `file:` URI, which they leave alone.
+---@param target string  URL, or the path of a real file
+---@return string
+local function literal_target(target)
+  if target:match("^%a[%w+.-]+:") then return target end
+  if not (target:find("%$[%w_{]") or target:find("%%[%w_]+%%")) then return target end
+  return (vim.uri_from_fname(vim.fn.fnamemodify(target, ":p")):gsub("%$", "%%24"))
+end
+
 ---@type Mkdn.Opener
 local ui_opener = {
   name = "vim.ui.open",
   trust_exit = false,
   run = function(target)
     if not (vim.ui and type(vim.ui.open) == "function") then return false, "vim.ui.open missing" end
-    local ok, obj, err = pcall(vim.ui.open, target)
+    local ok, obj, err = pcall(vim.ui.open, literal_target(target))
     if not ok then return false, tostring(obj) end
     if err ~= nil or obj == nil then return false, tostring(err) end
     return true
@@ -168,7 +178,7 @@ local lib_opener = {
   run = function(target)
     local ok_lib, open_default = pcall(require, "lib.nvim.cross.open_default")
     if not ok_lib then return false, "lib.nvim.cross.open_default missing" end
-    return open_default(target)
+    return open_default(literal_target(target))
   end,
 }
 
