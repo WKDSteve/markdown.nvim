@@ -7,6 +7,7 @@
 --- (`$VAR/...`, `${VAR}/...`, `%VAR%/...`) are left alone.
 --- Shared by `:Markdown links sanitize` and the save-time autocmd.
 local disk_lines = require("markdown.util.disk_lines")
+local link_scan = require("markdown.core.link_scan")
 
 local M = {}
 
@@ -70,6 +71,12 @@ local function repair_env_prefix(target)
   return rest
 end
 
+--- Turn the backslashes of a Windows path into slashes. One in front of a bracket, a parenthesis, `_` or `*` is a
+--- markdown escape (`foo\(1\).md`): it belongs to the name, and a slash there breaks a link that works.
+---@param target string
+---@return string
+local function to_slashes(target) return (target:gsub("\\([^()%[%]<>_*`\\])", "/%1")) end
+
 --- Normalize a single link target.
 ---@param target string
 ---@return string new_target
@@ -77,12 +84,12 @@ end
 function M.sanitize_target(target)
   local repaired = repair_env_prefix(target)
   if repaired then
-    local fixed = (repaired:gsub("\\", "/"))
+    local fixed = to_slashes(repaired)
     return fixed, fixed ~= target
   end
   if is_untouchable(target) then return target, false end
 
-  local normalized = (target:gsub("\\", "/"))
+  local normalized = to_slashes(target)
   if not (normalized:match("^%.%.?/") or normalized:match("^/")) then
     normalized = "./" .. normalized
   end
@@ -90,16 +97,29 @@ function M.sanitize_target(target)
   return normalized, normalized ~= target
 end
 
---- Sanitize every inline-link target (`[text](target)`) on one line.
+--- Sanitize every inline-link target (`[text](target)`) on one line. A title after the target and the angle brackets
+--- around one (`[a](<my file.md>)`) stay as they are; what a code span holds is an example, not a link.
 ---@param line string
 ---@return string new_line
 ---@return integer changed  number of targets changed on this line
 function M.sanitize_line(line)
   local changed = 0
-  local new_line = line:gsub("(%[.-%]%()(.-)(%))", function(prefix, target, suffix)
+  local code = link_scan.code_spans(line)
+  local new_line = line:gsub("()(%[.-%])(%b())", function(pos, prefix, paren)
+    for _, span in ipairs(code) do
+      if pos >= span[1] and pos <= span[2] then return nil end
+    end
+    local inner = paren:sub(2, -2)
+    local lead, target, rest = inner:match("^(%s*<)([^<>]*)(>.*)$")
+    if not target then
+      lead, target, rest = "", inner:match("^(%S+)(%s+[\"'(].*)$")
+    end
+    if not target then
+      lead, target, rest = "", inner, ""
+    end
     local sane, did_change = M.sanitize_target(target)
     if did_change then changed = changed + 1 end
-    return prefix .. sane .. suffix
+    return prefix .. "(" .. lead .. sane .. rest .. ")"
   end)
   return new_line, changed
 end

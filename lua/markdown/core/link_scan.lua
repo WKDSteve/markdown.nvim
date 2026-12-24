@@ -37,7 +37,6 @@ end
 
 --- Byte ranges of the code spans on a line: what a code span holds is literal, a link in one
 --- is not a link.
----@internal
 ---@param line string
 ---@return integer[][]
 local function code_spans(line)
@@ -51,6 +50,8 @@ local function code_spans(line)
   end
   return spans
 end
+
+M.code_spans = code_spans
 
 ---@internal
 ---@param ranges integer[][]
