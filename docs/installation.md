@@ -22,11 +22,11 @@ plugin, not a CLI, and every one of them is optional:
 
 `rg` is declared in [install.json](install.json) and read by lib.nvim's
 [deps module](https://github.com/WKDSteve/lib.nvim/blob/main/lua/lib/nvim/deps/README.md).
-A popup says what is missing the first time `setup()` runs after installing;
-`:Lib deps show markdown.nvim` repeats it, `:Lib deps install markdown.nvim`
-offers to install it and asks first. Turn the popup off with
-`vim.g.lib_nvim_deps_disable_first_run = true`, or for this plugin only with
-`vim.g.lib_nvim_deps_disabled_plugins = { "markdown.nvim" }`.
+`:Lib deps show markdown.nvim` says what is missing, `:Lib deps install
+markdown.nvim` offers to install it and asks first. With
+`vim.g.lib_nvim_deps_first_run = true` (opt-in) a popup also reports it once,
+the first time `setup()` runs; `vim.g.lib_nvim_deps_disabled_plugins =
+{ "markdown.nvim" }` then leaves this plugin out.
 
 ## Setup
 
