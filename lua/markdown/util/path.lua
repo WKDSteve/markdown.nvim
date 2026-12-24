@@ -154,6 +154,11 @@ function M.normalize(p)
   return collapse(expand_path(to_slashes(p)))
 end
 
+--- `M.normalize` for the name of a real file: `~` and `$NAME` are part of the name.
+---@param p string
+---@return string
+function M.literal(p) return collapse(to_slashes(p)) end
+
 --- Ordered list of base directories a relative target is resolved against.
 ---@param first_base? string  Override for the primary base (defaults to the
 ---                            current buffer's directory — the markdown
@@ -363,8 +368,9 @@ end
 
 --- POSIX-style relative path from `base_dir` to `target_path`, using `..`
 --- segments where the target isn't a descendant of the base. Both sides are
---- logically normalized first (no filesystem access). Returns "." when the
---- two paths are the same directory.
+--- names of real files: a `$NAME` in them stays as it is. `.`/`..` are collapsed
+--- first (no filesystem access). Returns "." when the two paths are the same
+--- directory.
 ---
 --- Delegates the actual computation to lib.nvim.fs.relpath when present
 --- (identical common-ancestor-climb algorithm, upstreamed from this
@@ -375,8 +381,8 @@ end
 ---@param target_path string
 ---@return string
 function M.relative_to(base_dir, target_path)
-  local b = collapse(to_slashes(expand_path(base_dir)))
-  local t = collapse(to_slashes(expand_path(target_path)))
+  local b = M.literal(base_dir)
+  local t = M.literal(target_path)
 
   if lib_relpath then
     local ok, rel = pcall(lib_relpath, t, b)
