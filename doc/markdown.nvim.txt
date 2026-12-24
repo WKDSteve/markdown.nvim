@@ -262,7 +262,7 @@ GitHub-only, not duplicated into this helpfile.
       cursor = { enable = true, startinsert = true, path_cursor = "end" },
     }
 <
-  `picker`: `"hover_select"` uses lib.nvim's floating hover_select;
+  `picker`: `"hover_select"` uses ui.nvim's floating chooser;
   `"select"` falls back to |vim.ui.select()|; `"telescope"` /`"fzf"` use
   nvim-telescope/telescope.nvim / ibhagwan/fzf-lua (soft dependencies — a
   requested backend whose plugin isn't installed falls back to
@@ -932,7 +932,7 @@ Two things worth knowing before binding it:
     'timeoutlen' for a second key. Only in Markdown buffers, but it is a
     real cost. `keymaps.delete_link_file = false` drops the binding;
     `keymaps.delete_link_file = "<leader>dl"` moves it.
-  * The dialog is `lib.nvim`'s `ui.kit.confirm`. Without lib.nvim there is
+  * The dialog is `ui.nvim`'s `ui.kit.confirm`. Without ui.nvim there is
     no way to ask, so the key falls back to plain `dd` and warns -- it never
     deletes a file unasked.
 

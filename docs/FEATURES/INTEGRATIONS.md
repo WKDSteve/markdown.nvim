@@ -84,7 +84,7 @@ Selection backend used by `:Markdown links show` and other pick-one-of-many
 prompts.
 
 - **Module:** `util/picker.lua`
-- **Config:** `links.picker` — `"hover_select"` (default, lib.nvim's float
+- **Config:** `links.picker` — `"hover_select"` (default, ui.nvim's float
   chooser) | `"select"` (`vim.ui.select`) | `"telescope"` | `"fzf"`
   (`fzf-lua`). A requested backend whose plugin isn't installed falls back
   to `vim.ui.select` with a warning.
