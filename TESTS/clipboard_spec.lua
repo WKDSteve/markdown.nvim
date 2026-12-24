@@ -1,4 +1,4 @@
--- TESTS/clipboard_spec.lua — util.clipboard: M.copy()'s return value.
+-- TESTS/clipboard_spec.lua — util.clipboard: M.copy()'s return value, M.read() and the two commands that paste.
 --
 -- Regression coverage for the recent fix (commit 0d8f0ad): M.copy() used to
 -- discard lib.nvim's writer's return value and, in the no-lib.nvim fallback,
@@ -136,4 +136,84 @@ return function(H)
       end
     )
   end)
+
+  -- Pasting: `:MDTableFromCSV` and `:Markdown table import clipboard` read "+". Without a provider they leave it alone,
+  -- insert nothing and say why, instead of calling the clipboard empty.
+  do
+    local said = {}
+    local NOTIFY = "markdown.util.notify"
+    local MODULES = { NOTIFY, "markdown.commands.mdtable", "markdown.commands.table" }
+    local saved = {}
+    for _, m in ipairs(MODULES) do
+      saved[m] = package.loaded[m]
+      package.loaded[m] = nil
+    end
+    local function note(m) said[#said + 1] = m end
+    package.loaded[NOTIFY] = {
+      create = function()
+        return { info = note, warn = note, error = note, debug = function() end }
+      end,
+    }
+
+    local start = vim.api.nvim_get_current_buf()
+    local buf = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_set_current_buf(buf)
+    local function text() return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n") end
+
+    local passed, err = pcall(function()
+      local mdtable = require("markdown.commands.mdtable")
+      local table_cmd = require("markdown.commands.table")
+      local ways = {
+        {
+          name = "from_csv",
+          run = function() mdtable.from_csv(buf) end,
+          holds = "a,b\n1,2\n",
+        },
+        {
+          name = "import clipboard",
+          run = function() table_cmd.run({ "import", "clipboard" }, {}) end,
+          holds = "<table><tr><th>a</th><th>b</th></tr>\n<tr><td>1</td><td>2</td></tr></table>\n",
+        },
+      }
+      for _, way in ipairs(ways) do
+        vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "before" })
+        said = {}
+        with_registers(false, true, function(_, touched)
+          way.run()
+          eq(table.concat(touched, ", "), "", way.name .. ", no provider: '+' is left alone")
+        end)
+        eq(text(), "before", way.name .. ", no provider: nothing is inserted")
+        eq(#said, 1, way.name .. ", no provider: one message")
+        for _, part in ipairs({ "o table inserted", "no clipboard provider", "PATH" }) do
+          eq(
+            said[1]:find(part, 1, true) ~= nil,
+            true,
+            way.name .. ": says " .. part .. ": " .. said[1]
+          )
+        end
+
+        with_registers(true, true, function(regs)
+          regs["+"] = way.holds
+          way.run()
+        end)
+        local got = text():gsub("[ -]", ""):gsub("|+\n", "|\n")
+        eq(got, "before\n|a|b|\n|\n|1|2|", way.name .. ": inserted as before")
+      end
+
+      said = {}
+      with_registers(true, true, function() mdtable.from_csv(buf) end)
+      eq(
+        said[1],
+        "Clipboard is empty; pass a PATH or copy CSV first",
+        "an empty clipboard is still called that"
+      )
+    end)
+
+    vim.api.nvim_set_current_buf(start)
+    vim.api.nvim_buf_delete(buf, { force = true })
+    for _, m in ipairs(MODULES) do
+      package.loaded[m] = saved[m]
+    end
+    if not passed then error(err, 0) end
+  end
 end

@@ -744,14 +744,15 @@ function M.from_csv(bufnr, path)
     end
     fh:close()
   else
-    local ok, reg = pcall(vim.fn.getreg, "+")
-    if not ok or not reg or reg == "" then
+    local reg, unreadable = clipboard.read()
+    if not reg then
+      notify.warn(("No table inserted: %s; pass a PATH"):format(unreadable))
+      return false
+    end
+    if reg == "" then
       notify.warn("Clipboard is empty; pass a PATH or copy CSV first")
       return false
     end
-    -- One-argument `getreg` answers with the string form; the `string[]` half
-    -- of its type needs the third argument, which this call does not pass.
-    ---@cast reg string
     csv_lines = vim.split(reg, "\n", { trimempty = true })
   end
 

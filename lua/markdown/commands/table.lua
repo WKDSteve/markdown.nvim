@@ -194,7 +194,11 @@ end
 ---@internal
 local function read_html_source(source, ctx)
   if source == "clipboard" then
-    return table.concat(vim.fn.getreg("+", 1, true), "\n"), nil
+    local text, unreadable = require("markdown.util.clipboard").read()
+    if not text then
+      return nil, ("no table inserted, %s; pass a PATH or a range"):format(unreadable)
+    end
+    return text, nil
   elseif source and source ~= "" then
     -- expand_path, not vim.fn.expand (SEC-34): `source` is a user-typed
     -- command argument, not a Vim cmdline special.
