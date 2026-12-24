@@ -1304,6 +1304,11 @@ is deleted.
   existing paths are left untouched. The result reports created / already
   existing / failed counts.
 
+  A `$NAME` in a target is read as when the link is followed: the file of that
+  literal name first, then the one with the variable expanded. If neither
+  exists, `$NOTES/x.md` is created in the folder the variable names (when the
+  value is an absolute path), and `$NAME.md` under its literal name.
+
 ------------------------------------------------------------------------------
 7.8 :Markdown headline_spacing                  *:Markdown-headline-spacing*
 
