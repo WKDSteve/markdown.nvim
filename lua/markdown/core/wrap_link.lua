@@ -108,7 +108,16 @@ function M.wrap_visual()
     srow, scol = cur[1] - 1, cur[2]
     erow, ecol = vp[2] - 1, vp[3] - 1
   end
-  local ecol_excl = ecol + 1
+  local last = api.nvim_buf_get_lines(bufnr, erow, erow + 1, false)[1] or ""
+  local ecol_excl
+  if mode == "V" then
+    -- whole lines: the columns of cursor and anchor say nothing here
+    scol, ecol_excl = 0, #last
+  else
+    -- `ecol` is the first byte of the last character (an umlaut has two), and behind the line with `$`
+    ecol_excl = math.min(ecol + 1, #last)
+    if ecol_excl > 0 then ecol_excl = ecol_excl + vim.str_utf_end(last, ecol_excl) end
+  end
 
   -- Leave visual mode before mutating the buffer.
   api.nvim_feedkeys(api.nvim_replace_termcodes("<Esc>", true, false, true), "nx", false)
@@ -117,7 +126,7 @@ function M.wrap_visual()
   if not ok or type(lines) ~= "table" then return end
 
   local text = table.concat(lines, "\n")
-  local trimmed = text:match("^%s*(.-)%s*$") or ""
+  local lead, trimmed, trail = text:match("^(%s*)(.-)(%s*)$")
 
   if trimmed == "" then
     api.nvim_buf_set_text(bufnr, srow, scol, erow, ecol_excl, { "[]()" })
@@ -126,9 +135,10 @@ function M.wrap_visual()
   end
 
   local wrapped, off = build(trimmed)
-  local repl = vim.split(wrapped, "\n", { plain = true })
+  -- the space around the text stays: without it `one [two ]three` became `[two]()three`
+  local repl = vim.split(lead .. wrapped .. trail, "\n", { plain = true })
   api.nvim_buf_set_text(bufnr, srow, scol, erow, ecol_excl, repl)
-  if #repl == 1 then place_cursor(srow, scol, wrapped, { srow + 1, scol + off }) end
+  if #repl == 1 then place_cursor(srow, scol + #lead, wrapped, { srow + 1, scol + #lead + off }) end
 end
 
 return M
