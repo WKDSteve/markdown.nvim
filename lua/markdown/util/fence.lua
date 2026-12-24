@@ -8,6 +8,7 @@
 ---   M.open(line)              – "`"|"~", length  when `line` opens a fence
 ---   M.close(line, char, len)  – whether `line` closes a fence opened with char x len
 ---   M.mask(lines)             – boolean per line: inside a fence (fence lines included)
+---   M.tracker()               – the same line by line: a function to call with every line in turn
 
 local M = {}
 
@@ -29,20 +30,28 @@ function M.close(line, char, len)
   return m ~= nil and #m >= len
 end
 
+---@return fun(line: string): boolean inside  whether the line is part of a fence (fence lines included)
+function M.tracker()
+  ---@type string|nil, integer|nil
+  local c, n
+  return function(line)
+    if not c then
+      c, n = M.open(line)
+      return c ~= nil
+    end
+    if M.close(line, c, n) then
+      c, n = nil, nil
+    end
+    return true
+  end
+end
+
 ---@param lines string[]
 ---@return boolean[] inside
 function M.mask(lines)
-  local inside, c, n = {}, nil, nil
+  local inside, step = {}, M.tracker()
   for i, line in ipairs(lines) do
-    if not c then
-      c, n = M.open(line)
-      inside[i] = c ~= nil
-    else
-      inside[i] = true
-      if M.close(line, c, n) then
-        c, n = nil, nil
-      end
-    end
+    inside[i] = step(line)
   end
   return inside
 end

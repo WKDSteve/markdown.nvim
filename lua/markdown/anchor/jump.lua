@@ -77,17 +77,12 @@ local function jump_to_anchor(anchor)
     return false
   end
   local seen_count = {}
-  local in_fence = false
-  -- 3+ backticks/tildes + optional info string. `{3,}` is not a Lua-pattern
-  -- quantifier, so three-or-more is spelled out explicitly.
-  local fence_pattern = "^%s*[`~][`~][`~]+%S*%s*$"
+  local fenced = require("markdown.util.fence").tracker()
 
   for i = lower, upper do
     local line = slug.strip_containers(api.nvim_buf_get_lines(bufnr, i - 1, i, false)[1] or "")
 
-    if line:match(fence_pattern) then
-      in_fence = not in_fence
-    elseif not in_fence and not excluded(i) then
+    if not fenced(line) and not excluded(i) then
       local hashes, title = line:match("^(%s*#+)%s+(.*%S)")
       if hashes and title then
         local base = slugify_gfm(title)

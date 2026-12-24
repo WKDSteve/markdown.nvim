@@ -13,9 +13,6 @@
 
 local M = {}
 
--- A fenced-code delimiter: 3+ backticks or tildes plus an optional info string.
-local FENCE_LINE = "^%s*[`~][`~][`~]+%S*%s*$"
-
 --- Convert a heading title to a slug, per `opts.style`/`opts.separator`.
 ---   style = "gfm" (default)  — lowercase, GitHub's dedup-suffix source slug.
 ---   style = "keep-case"      — same shape, but the original case is preserved.
@@ -102,14 +99,12 @@ function M.heading_anchors(bufnr, opts)
 
   local list, set, by_row = {}, {}, {}
   local seen = {}
-  local in_fence = false
+  local fenced = require("markdown.util.fence").tracker()
   local start = body_start(lines)
 
   for i = start, #lines do
     local line = M.strip_containers(lines[i])
-    if line:match(FENCE_LINE) then
-      in_fence = not in_fence
-    elseif not in_fence then
+    if not fenced(line) then
       local hashes, title = line:match("^(%s*#+)%s+(.*%S)")
       if hashes and title then
         local level = #(hashes:gsub("%s", ""))

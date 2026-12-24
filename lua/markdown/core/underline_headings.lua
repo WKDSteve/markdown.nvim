@@ -38,11 +38,11 @@ function M.apply_range(bufnr, srow, erow, char)
 
   local changed = 0
   local offset = 0
-  local in_fence = false
+  local fenced = require("markdown.util.fence").tracker()
 
   for i = 1, n do
     local line = lines[i]
-    if line:match("^%s*```") or line:match("^%s*~~~") then in_fence = not in_fence end
+    local in_fence = fenced(line)
 
     if not in_fence and i >= srow and i <= erow then
       local text = heading_text(line)

@@ -72,16 +72,12 @@ local function find_fragment_line(fragment)
 
   local bufnr = api.nvim_get_current_buf()
   local total = api.nvim_buf_line_count(bufnr)
-  local in_fence = false
-  -- 3+ backticks/tildes + optional info string. `{3,}` is not a Lua-pattern
-  -- quantifier, so three-or-more is spelled out explicitly.
-  local fence_pattern = "^%s*[`~][`~][`~]+%S*%s*$"
+  local fenced = require("markdown.util.fence").tracker()
 
   for i = 1, total do
     local line = api.nvim_buf_get_lines(bufnr, i - 1, i, false)[1] or ""
 
-    if line:match(fence_pattern) then in_fence = not in_fence end
-    if not in_fence then
+    if not fenced(line) then
       local id_pattern = "id%s*=%s*['\"]?#?" .. frag_esc .. "['\"]?"
       if line:match(id_pattern) then return i, false end
 

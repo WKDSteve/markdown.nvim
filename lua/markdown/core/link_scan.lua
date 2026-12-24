@@ -8,8 +8,6 @@ local api = vim.api
 
 -- `Mkdn.Link` is declared in `markdown.@types`.
 
-local FENCE = "^%s*[`~][`~][`~]"
-
 -- Conservative bare-URL character class (mirrors handler/url.lua).
 local URL_PATTERN = "https?://[%w%-%_%.%/%?%%=&~#@:+,;]+"
 
@@ -144,10 +142,9 @@ end
 ---@return Mkdn.Link[]
 function M.from_lines(lines)
   local out = {}
-  local in_fence = false
+  local fenced = require("markdown.util.fence").tracker()
   for i, line in ipairs(lines) do
-    if line:match(FENCE) then in_fence = not in_fence end
-    if not in_fence then
+    if not fenced(line) then
       local found = M.from_line(line, i)
       for _, lk in ipairs(found) do
         out[#out + 1] = lk
@@ -164,10 +161,9 @@ end
 ---@return Mkdn.Link[]
 function M.references(lines)
   local out = {}
-  local in_fence = false
+  local fenced = require("markdown.util.fence").tracker()
   for i, line in ipairs(lines) do
-    if line:match(FENCE) then in_fence = not in_fence end
-    if not in_fence then
+    if not fenced(line) then
       local ends = {}
       for _, lk in ipairs(M.from_line(line, i)) do
         if lk.kind ~= "url" then

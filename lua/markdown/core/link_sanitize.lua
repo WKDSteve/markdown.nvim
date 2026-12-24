@@ -11,10 +11,6 @@ local link_scan = require("markdown.core.link_scan")
 
 local M = {}
 
--- Mirrors link_scan.lua's fence detection so sanitize never touches a target
--- written as an example inside a fenced code block.
-local FENCE = "^%s*[`~][`~][`~]"
-
 --- Name of the environment variable a target is rooted in: `$VAR/...`,
 --- `${VAR}/...` or `%VAR%/...` (nil otherwise). The reference must be the whole
 --- first path segment -- followed by a separator or the end of the target -- so
@@ -131,10 +127,9 @@ end
 function M.sanitize_lines(lines)
   local out = {}
   local total = 0
-  local in_fence = false
+  local fenced = require("markdown.util.fence").tracker()
   for i, line in ipairs(lines) do
-    if line:match(FENCE) then in_fence = not in_fence end
-    if in_fence then
+    if fenced(line) then
       out[i] = line
     else
       local new_line, changed = M.sanitize_line(line)

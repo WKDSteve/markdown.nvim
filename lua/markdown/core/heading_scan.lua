@@ -12,8 +12,6 @@ local api = vim.api
 
 -- A fenced-code delimiter: 3+ backticks or tildes plus an optional info string.
 -- `{3,}` is not a Lua-pattern quantifier, so three-or-more is spelled out.
-local FENCE = "^%s*[`~][`~][`~]"
-
 ---@internal
 ---@param line string?
 ---@return boolean
@@ -39,14 +37,12 @@ end
 ---@return Mkdn.Heading[]
 function M.from_lines(lines)
   local out = {}
-  local in_fence = false
+  local fenced = require("markdown.util.fence").tracker()
   local start = frontmatter_end(lines) + 1
 
   for i = start, #lines do
     local line = lines[i] or ""
-    if line:match(FENCE) then
-      in_fence = not in_fence
-    elseif not in_fence then
+    if not fenced(line) then
       local hashes, title = line:match("^(%s*#+)%s+(.*%S)")
       if hashes and title then
         local level = #(hashes:gsub("%s", ""))

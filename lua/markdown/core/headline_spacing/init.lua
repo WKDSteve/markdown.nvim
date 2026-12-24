@@ -20,10 +20,10 @@ local function is_h2_or_more(line) return line:match("^##+%s") ~= nil end
 ---@return integer?
 local function find_next_h2_heading(lines, start_idx)
   local n = #lines
-  local in_fence = false
+  local fenced = require("markdown.util.fence").tracker()
   for i = start_idx + 1, n do
     local line = lines[i] or ""
-    if line:match("^%s*```") or line:match("^%s*~~~") then in_fence = not in_fence end
+    local in_fence = fenced(line)
     if not in_fence and is_h2_or_more(line) then return i end
   end
   return nil
@@ -79,11 +79,11 @@ end
 function M.find_sections_needing_separator(lines)
   local n = #lines
   local result = {}
-  local in_fence = false
+  local fenced = require("markdown.util.fence").tracker()
 
   for i = 1, n do
     local line = lines[i] or ""
-    if line:match("^%s*```") or line:match("^%s*~~~") then in_fence = not in_fence end
+    local in_fence = fenced(line)
 
     if not in_fence and is_h2_or_more(line) then
       local next_heading = find_next_h2_heading(lines, i)
@@ -121,11 +121,11 @@ local function ensure_final_closer(bufnr, track)
   local n = #lines
 
   -- Find the last H2+ heading (outside fenced code).
-  local in_fence = false
+  local fenced = require("markdown.util.fence").tracker()
   local last_heading = nil
   for i = 1, n do
     local line = lines[i] or ""
-    if line:match("^%s*```") or line:match("^%s*~~~") then in_fence = not in_fence end
+    local in_fence = fenced(line)
     if not in_fence and is_h2_or_more(line) then last_heading = i end
   end
   if not last_heading then return false end

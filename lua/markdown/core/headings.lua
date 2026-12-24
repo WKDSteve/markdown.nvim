@@ -235,19 +235,20 @@ end
 local function shift_range_internal(bufnr, srow, erow, delta, min_level, allow_creation)
   local lines = api.nvim_buf_get_lines(bufnr, srow - 1, erow, false)
   local changed = 0
-  local in_fence = false
-  -- A fenced-code delimiter line: 3+ backticks or 3+ tildes, then an optional
-  -- info string. NOTE: `{3,}` is NOT a Lua-pattern quantifier (it matches the
-  -- literal characters `{3,}`), so we spell out three-or-more explicitly. Without
-  -- this, `#`-prefixed lines inside code fences (shell comments, nested markdown)
-  -- were wrongly treated as headings and shifted.
-  local fence_pat = "^%s*[`~][`~][`~]+%S*%s*$"
+  -- A range that starts inside a code block and goes on behind it needs to know that. One that lies in a block as a
+  -- whole is meant for its content (the headings of a ```markdown example).
+  local fences = require("markdown.util.fence")
+  local mask = fences.mask(api.nvim_buf_get_lines(bufnr, 0, -1, false))
+  local fenced = fences.tracker()
+  if vim.tbl_contains(vim.list_slice(mask, srow, erow), false) then
+    for _, line in ipairs(api.nvim_buf_get_lines(bufnr, 0, srow - 1, false)) do
+      fenced(line)
+    end
+  end
 
   for i = 1, #lines do
     local line = lines[i]
-    local fence = line:match(fence_pat)
-    if fence then in_fence = not in_fence end
-    if not in_fence then
+    if not fenced(line) then
       local out, did = shift_heading_line(line, delta, min_level, allow_creation)
       if did then
         lines[i] = out
