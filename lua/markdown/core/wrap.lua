@@ -93,6 +93,18 @@ local function get_visual_selection()
   end
 end
 
+--- The byte column of the last byte of the character at `ecol`, inside the line: a visual selection names the first
+--- byte of its last character (an umlaut has two), and with `$` it ends behind the line.
+---@internal
+---@param line string
+---@param ecol integer 0-indexed
+---@return integer
+local function char_end(line, ecol)
+  if line == "" then return -1 end
+  ecol = math.min(ecol, #line - 1)
+  return ecol + vim.str_utf_end(line, ecol + 1)
+end
+
 ---@internal
 ---@param row integer
 ---@param scol integer
@@ -110,6 +122,13 @@ local function wrap_with_asterisks(count)
   local bufnr = api.nvim_get_current_buf()
   local row, scol, ecol = get_visual_selection()
   if not (row and scol and ecol) then
+    notify.warn("No valid selection")
+    return
+  end
+
+  local line = api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ""
+  ecol = char_end(line, ecol)
+  if ecol < scol then
     notify.warn("No valid selection")
     return
   end
@@ -259,6 +278,7 @@ function M.toggle_visual_bold()
 
   local check_start = math.max(0, scol - 2)
   local line = api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1]
+  ecol = char_end(line, ecol)
   local check_end = math.min(#line, ecol + 3)
   local extended = line:sub(check_start + 1, check_end)
 
