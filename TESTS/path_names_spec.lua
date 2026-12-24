@@ -60,7 +60,7 @@ return function(H)
     write("build/proj/i.md", { "[t](t.md)" })
     write("build/proj/dist/gen.md", { "[t](../t.md)" })
     write("build/proj/UP.MD", { "[t](t.md)" })
-    eq(refs_of("build/proj/t.md", root .. "/build/proj"), 2, "a project below build/ is searched")
+    eq(refs_of("build/proj/t.md", root .. "/build/proj"), 3, "a project below build/ is searched")
 
     vim.system = function()
       local killed = { code = 0, signal = 9, stdout = "", stderr = "" }
@@ -71,7 +71,7 @@ return function(H)
     executable.exists = function() return true end
     local n = refs_of("build/proj/t.md", root .. "/build/proj")
     vim.system, executable.exists = real_system, exists
-    eq(n, 2, "a killed rg is no answer")
+    eq(n, 3, "a killed rg is no answer")
 
     if windows then return end
 
@@ -98,7 +98,7 @@ return function(H)
     end
 
     assert(vim.uv.fs_symlink(root .. "/build/proj", root .. "/linked"))
-    eq(refs_of("linked/t.md", root .. "/build/proj"), 2, "a target opened through a linked folder")
+    eq(refs_of("linked/t.md", root .. "/build/proj"), 3, "a target opened through a linked folder")
 
     assert(vim.uv.fs_symlink(root .. "/new.md", root .. "/d [x]/linked.md"))
     ok(

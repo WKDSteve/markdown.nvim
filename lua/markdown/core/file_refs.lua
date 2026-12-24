@@ -16,7 +16,7 @@
 --- prefilter (`rg --files-with-matches`) narrows the set to files that even
 --- mention the target's basename, or hold an escape (`%20`) that may spell it,
 --- so only those handful of files are read and parsed. What git ignores and
---- hidden folders are searched too: a private note's link breaks like any other. A pure-Lua `globpath` path is kept as a fallback when
+--- hidden folders are searched too: a private note's link breaks like any other. A pure-Lua walk is the fallback when
 --- ripgrep isn't installed. Both sync and async entry points share the same
 --- candidate → scan pipeline.
 ---
@@ -34,7 +34,6 @@ local link_scan = require("markdown.core.link_scan")
 local path = require("markdown.util.path")
 local globbable = require("lib.nvim.fs.globbable")
 local collect = require("lib.nvim.fs.collect_recursive")
-local ignore = require("markdown.util.ignore")
 local executable = require("lib.nvim.cross.executable")
 local uv = vim.uv or vim.loop
 
@@ -87,19 +86,9 @@ end
 ---@field is_absolute    boolean  Whether the raw target was already absolute.
 ---@field had_dot_prefix boolean  Whether the raw target started with `./` or `.\`.
 
---- True when any path segment of `p` below `root` is in the default ignore set
---- (`.git`, `node_modules`, `dist`, …). A project that itself lives in `~/build` is not ignored.
----@param p string
----@param root string
----@return boolean
-local function is_ignored(p, root)
-  if vim.startswith(p, root) then p = p:sub(#root + 1) end
-  local ignored = ignore.as_set()
-  for seg in p:gmatch("[^/\\]+") do
-    if ignored[seg] then return true end
-  end
-  return false
-end
+--- The folders no search enters. Not the shared ignore list: a note in `build`, `out` or `.github` is a note, and
+--- its link breaks like any other when the file is deleted.
+local SKIP = { ".git", "node_modules" }
 
 --- The ripgrep prefilter pattern: the final path component of `target_path` (works for files and directories), or
 --- an escape that may stand for a part of it. Too many candidates cost a read each, one too few is a wrong count.
@@ -131,7 +120,7 @@ local function rg_cmd(root, needle)
     "--iglob",
     "*.md",
   }
-  for name in pairs(ignore.as_set()) do
+  for _, name in ipairs(SKIP) do
     vim.list_extend(cmd, { "-g", "!" .. name })
   end
   return vim.list_extend(cmd, { "--", needle, root })
@@ -162,15 +151,30 @@ local function rg_files(result)
   return files, determined
 end
 
---- Pure-Lua fallback candidate list (every `*.md` under root, in hidden folders too), without the folders a project search never wants (`.git`, `node_modules`, `.claude`, ...).
+--- Pure-Lua fallback candidate list: every `*.md` under root, in hidden folders too, without the folders in `SKIP`.
 --- `globpath` itself took 1.1 to 7.3 s on a real repository on Windows; this walk is 10 to 20 times
 --- faster (lib.nvim `collect_recursive.files_with_ext`, measured 2026-11-17).
 ---@param root string
 ---@return string[]
 ---@return boolean complete  false when a folder could not be read
 local function glob_files(root)
-  local files, errors = collect.files_with_ext(globbable(root), { "md" }, { hidden = true })
+  local files, errors = collect.files_with_ext(
+    globbable(root),
+    { "md" },
+    { dirs = SKIP, hidden = true }
+  )
   return files, errors == nil
+end
+
+--- `glob_files` without blocking the editor.
+---@param root string
+---@param on_done fun(files: string[], complete: boolean)
+local function glob_files_async(root, on_done)
+  local opts = { ignore = collect.skip({ dirs = SKIP, hidden = true }) }
+  collect.files_async(globbable(root), opts, function(paths, errors)
+    local files = vim.tbl_filter(function(p) return p:lower():match("%.md$") ~= nil end, paths)
+    on_done(files, errors == nil)
+  end)
 end
 
 --- The target, spelled the way the scanned candidates are spelled.
@@ -192,64 +196,87 @@ end
 ---@return string
 local function comparable(target_path) return globbable(target_path) end
 
---- Scan a candidate file list for links resolving to `wanted` (a `path.key`). Reads each file fully so fenced code blocks are
---- skipped (link_scan.references is fence-aware) — the same correctness the
---- non-prefiltered version had.
+--- Add the links in `file` that resolve to `wanted` (a `path.key`) to `out`. The file is read whole so fenced code
+--- blocks are skipped (link_scan.references is fence-aware).
 ---
 --- ERR-11: a candidate surviving the rg/glob prefilter can still fail to read
 --- here (permission error, or it vanished in the TOCTOU window between that
 --- listing and this call) -- `readfile` is pcall'd exactly because of that.
 --- A file that fails to read contributes nothing to `out`, which looks
 --- identical to a file that read fine and simply had no matching link. The
---- second return value keeps that apart: `determined = false` means at least
---- one candidate could not be read, so `out` is a lower bound, not a
---- confirmed count -- the same distinction `rg_files` already draws for an
---- errored rg run, just at the per-file read instead of the whole search.
----@param files string[]
+--- return value keeps that apart: with one `false` the list is a lower bound,
+--- not a confirmed count -- the same distinction `rg_files` already draws for
+--- an errored rg run, just at the per-file read instead of the whole search.
+---@param file string
 ---@param wanted string
----@param root string
----@param complete boolean  false when `files` may lack some
----@return MarkdownFileRef[]
----@return boolean determined  false when a candidate file or a folder could not be read
-local function scan(files, wanted, root, complete)
-  local out = {}
-  local determined = complete
-  for _, file in ipairs(files) do
-    if not is_ignored(file, root) then
-      local ok, lines = pcall(vim.fn.readfile, file)
-      if ok and lines then
-        local file_dir = vim.fn.fnamemodify(file, ":h")
-        for _, lk in ipairs(link_scan.references(lines)) do
-          if not lk.target:match("^#") then
-            local target, fragment = lk.target, nil
-            local resolved, base_used, is_abs = path.resolve_traced(target, file_dir)
-            -- `t.md#part` is a link to t.md, unless a file has that very name
-            local before, part = target:match("^([^#]+)(#.*)$")
-            if before and not uv.fs_stat(resolved or "") then
-              fragment = part
-              resolved, base_used, is_abs = path.resolve_traced(before, file_dir)
-            end
-            if resolved and path.key(resolved) == wanted then
-              out[#out + 1] = {
-                file = file,
-                line = lk.lnum,
-                target = lk.target,
-                kind = lk.kind,
-                fragment = fragment,
-                display = lk.display,
-                base_dir = base_used,
-                is_absolute = is_abs,
-                had_dot_prefix = lk.target:match("^%.[/\\]") ~= nil,
-              }
-            end
-          end
-        end
-      else
-        determined = false
+---@param out MarkdownFileRef[]
+---@return boolean read  false when the file could not be read
+local function scan_file(file, wanted, out)
+  local ok, lines = pcall(vim.fn.readfile, file)
+  if not ok or not lines then return false end
+  local file_dir = vim.fn.fnamemodify(file, ":h")
+  for _, lk in ipairs(link_scan.references(lines)) do
+    if not lk.target:match("^#") then
+      local target, fragment = lk.target, nil
+      local resolved, base_used, is_abs = path.resolve_traced(target, file_dir)
+      -- `t.md#part` is a link to t.md, unless a file has that very name
+      local before, part = target:match("^([^#]+)(#.*)$")
+      if before and not uv.fs_stat(resolved or "") then
+        fragment = part
+        resolved, base_used, is_abs = path.resolve_traced(before, file_dir)
+      end
+      if resolved and path.key(resolved) == wanted then
+        out[#out + 1] = {
+          file = file,
+          line = lk.lnum,
+          target = lk.target,
+          kind = lk.kind,
+          fragment = fragment,
+          display = lk.display,
+          base_dir = base_used,
+          is_absolute = is_abs,
+          had_dot_prefix = lk.target:match("^%.[/\\]") ~= nil,
+        }
       end
     end
   end
-  return out, determined
+  return true
+end
+
+---@param files string[]
+---@param wanted string
+---@param complete boolean  false when `files` may lack some
+---@return MarkdownFileRef[]
+---@return boolean determined  false when a candidate file or a folder could not be read
+local function scan(files, wanted, complete)
+  local out = {}
+  for _, file in ipairs(files) do
+    if not scan_file(file, wanted, out) then complete = false end
+  end
+  return out, complete
+end
+
+--- How long `scan_async` reads before it lets the editor go on.
+local SLICE_NS = 10 * 1e6
+
+--- `scan` in slices on the main loop.
+---@param files string[]
+---@param wanted string
+---@param complete boolean
+---@param callback fun(refs: MarkdownFileRef[], determined: boolean)
+local function scan_async(files, wanted, complete, callback)
+  local out, i = {}, 0
+  local function slice()
+    local stop_at = uv.hrtime() + SLICE_NS
+    while i < #files do
+      i = i + 1
+      if not scan_file(files[i], wanted, out) then complete = false end
+      -- a timer, not `vim.schedule`: scheduled calls run before the next key is read
+      if uv.hrtime() >= stop_at then return vim.defer_fn(slice, 1) end
+    end
+    callback(out, complete)
+  end
+  slice()
 end
 
 --- Find every `*.md` file under `root` whose link(s) resolve to `target_path`.
@@ -287,7 +314,7 @@ function M.find_references(target_path, opts)
     files, complete = glob_files(root)
   end
 
-  return scan(files, wanted, root, complete)
+  return scan(files, wanted, complete)
 end
 
 --- Async variant: identical result to `find_references`, but the (potentially
@@ -295,8 +322,8 @@ end
 --- `callback` receives the ref list and the same `determined` flag
 --- `find_references` returns (ERR-11: false when a candidate file could not
 --- be read, so `refs` is a lower bound), scheduled on the main loop so it may
---- touch buffers/vim state freely. Falls back to a scheduled sync glob+scan
---- when ripgrep isn't installed.
+--- touch buffers/vim state freely. The candidates are read in slices, and the walk
+--- without ripgrep is asynchronous too, so the editor stays usable in a large tree.
 ---@param target_path string
 ---@param opts? { root?: string }
 ---@param callback fun(refs: MarkdownFileRef[], determined: boolean)
@@ -316,25 +343,24 @@ function M.find_references_async(target_path, opts, callback)
   local wanted = path.key(comparable(target_path))
   local needle = needle_for(target_path)
 
+  local function without_rg()
+    glob_files_async(
+      root,
+      function(files, complete) scan_async(files, wanted, complete, callback) end
+    )
+  end
+
   if needle and rg_available() then
     vim.system(rg_cmd(root, needle), { text = true }, function(result)
       local files, determined = rg_files(result)
-      -- glob_files uses vim.fn.*, which needs the main loop -- do the
-      -- fallback decision (and the call itself) inside vim.schedule, same as
-      -- the "rg not installed" branch below.
+      -- the scan and the walk use vim.fn.*, which needs the main loop
       vim.schedule(function()
-        local complete = true
-        if not determined then
-          files, complete = glob_files(root)
-        end
-        callback(scan(files, wanted, root, complete))
+        if determined then return scan_async(files, wanted, true, callback) end
+        without_rg()
       end)
     end)
   else
-    vim.schedule(function()
-      local files, complete = glob_files(root)
-      callback(scan(files, wanted, root, complete))
-    end)
+    without_rg()
   end
 end
 

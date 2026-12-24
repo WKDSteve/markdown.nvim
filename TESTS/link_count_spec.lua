@@ -36,6 +36,8 @@ return function(H)
       ["private/note.md"] = { "[a](../t.md)" },
       ["ignored.md"] = { "[a](t.md)" },
       [".notes/n.md"] = { "[a](../t.md)" },
+      ["build/out/b.md"] = { "[a](../../t.md)" },
+      [".github/g.md"] = { "[a](../t.md)" },
     }
     local want = vim.tbl_keys(links)
     for rel, lines in pairs(links) do
@@ -66,6 +68,13 @@ return function(H)
       executable.exists = function() return with_rg end
       local how = with_rg and " (rg)" or " (without rg)"
       eq(table.concat(linking("t.md"), " "), table.concat(want, " "), "links to t.md" .. how)
+      local later, complete
+      file_refs.find_references_async(root .. "/t.md", { root = root }, function(refs, determined)
+        later, complete = #refs, determined
+      end)
+      vim.wait(5000, function() return later ~= nil end)
+      eq(later, #want, "the same count asynchronously" .. how)
+      eq(complete, true, "which is complete" .. how)
       eq(#linking("sp ace.md"), 3, "links to a name with a space" .. how)
       eq(#linking("a&b.md"), 1, "an HTML entity in the name" .. how)
     end
@@ -81,6 +90,7 @@ return function(H)
         eq(determined, false, "an unreadable folder is reported")
       end
       vim.uv.fs_chmod(root .. "/locked", 448)
+      vim.fn.delete(root .. "/locked", "rf")
     end
 
     -- a moved file: the link keeps its escapes and its anchor
@@ -94,6 +104,41 @@ return function(H)
       "sub/new%20name.md | sub/new name.md | sub/new%20name.md#p",
       "retarget"
     )
+
+    -- ── DD: the whole repository counts, not only the current directory ──
+    local confirm, link_delete =
+      package.loaded["ui.kit.confirm"], require("markdown.core.link_delete")
+    local find, hint_ms, notify, cwd =
+      file_refs.find_references_async, link_delete.HINT_MS, vim.notify, vim.fn.getcwd()
+    local asked, said = nil, {}
+    package.loaded["ui.kit.confirm"] = { open = function(o) asked = o.question end }
+    vim.cmd("cd " .. vim.fn.fnameescape(root .. "/private"))
+    vim.cmd("edit note.md")
+    local dd_ok, dd_err = pcall(function()
+      link_delete.run(0)
+      vim.wait(5000, function() return asked ~= nil end)
+      local others = ("%d other links"):format(#want - 1)
+      H.ok(tostring(asked):find(others, 1, true), "DD in a subfolder: " .. tostring(asked))
+
+      -- a search that takes its time is announced, a quick one is not
+      vim.notify = function(msg) said[#said + 1] = tostring(msg) end
+      link_delete.HINT_MS, asked = 20, nil
+      file_refs.find_references_async = function(_, _, callback)
+        vim.defer_fn(function() callback({}, true) end, 200)
+      end
+      link_delete.run(0)
+      vim.wait(5000, function() return asked ~= nil end)
+      H.ok(table.concat(said, "\n"):find("other links to t.md", 1, true), "a slow search says so")
+      said, asked = {}, nil
+      file_refs.find_references_async = function(_, _, callback) callback({}, true) end
+      link_delete.run(0)
+      vim.wait(100)
+      eq(#said, 0, "a quick one says nothing")
+    end)
+    file_refs.find_references_async, link_delete.HINT_MS, vim.notify = find, hint_ms, notify
+    package.loaded["ui.kit.confirm"] = confirm
+    vim.cmd("cd " .. vim.fn.fnameescape(cwd))
+    if not dd_ok then error(dd_err, 0) end
 
     -- ── %20: no dead link, opened and created under the decoded name ──
     write("100%41.md", { "# literal" })

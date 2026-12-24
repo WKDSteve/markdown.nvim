@@ -19,7 +19,7 @@
 --- key whose whole promise is "like dd, but more".
 ---
 --- The reference count in the dialog is what makes it a decision rather than a
---- formality: `core.file_refs` finds every other `*.md` under the cwd whose
+--- formality: `core.file_refs` finds every other `*.md` of the project whose
 --- links resolve to the same file. It runs async (ripgrep prefilter), so the
 --- dialog appears a moment after the key rather than blocking on the scan --
 --- and because the buffer can move in that moment, the line is re-read and
@@ -174,6 +174,23 @@ local function question(cand, others, determined)
   return table.concat(lines, "\n")
 end
 
+---@internal
+--- Where to look for other links to `target`: the repository it lives in, or the current directory when there is
+--- none, or when it holds that repository.
+---@param target string
+---@return string
+local function search_root(target)
+  local cwd = vim.fn.getcwd()
+  local git = vim.fs.find(".git", { path = vim.fs.dirname(target), upward = true, limit = 1 })[1]
+  if not git then return cwd end
+  local root = vim.fs.dirname(git)
+  local cwd_key = path.key(cwd):gsub("/$", "") .. "/"
+  return vim.startswith(path.key(root) .. "/", cwd_key) and cwd or root
+end
+
+--- After how long a search that still runs is announced: without a word, `DD` looks as if it had done nothing.
+M.HINT_MS = 1000
+
 --- `DD`: delete the current line, and the file its first link points at.
 ---
 --- With no such link this is `dd` and nothing else, the count included.
@@ -209,7 +226,17 @@ function M.run(bufnr)
 
   local self_file = api.nvim_buf_get_name(bufnr)
 
-  file_refs.find_references_async(cand.resolved, nil, function(refs, determined)
+  local root = search_root(cand.resolved)
+  local searched = false
+  vim.defer_fn(function()
+    if searched then return end
+    notify.info(
+      ("looking for other links to %s in %s ..."):format(vim.fs.basename(cand.resolved), root)
+    )
+  end, M.HINT_MS)
+
+  file_refs.find_references_async(cand.resolved, { root = root }, function(refs, determined)
+    searched = true
     if not api.nvim_buf_is_valid(bufnr) then return end
 
     -- The buffer was live while the scan ran. Deleting by remembered line
