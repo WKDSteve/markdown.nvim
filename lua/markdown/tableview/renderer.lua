@@ -7,6 +7,7 @@ local hl = vim.hl or vim.highlight
 local api = vim.api
 local autocmd = require("lib.nvim.bindings.autocmd")
 local window = require("lib.nvim.window")
+local disk_lines = require("markdown.util.disk_lines")
 local notify = require("markdown.util.notify").create("[markdown.tableview.renderer]")
 
 local state = {
@@ -880,7 +881,7 @@ function M.write_back()
         stale = stale + 1
       end
     elseif mt.source then
-      local ok, file_lines = pcall(vim.fn.readfile, mt.source)
+      local ok, file_lines, meta = pcall(disk_lines.read, mt.source)
       if ok and file_lines then
         local current = {}
         for i = mt.start_line, mt.end_line do
@@ -895,11 +896,9 @@ function M.write_back()
           for i = mt.end_line + 1, #file_lines do
             new_content[#new_content + 1] = file_lines[i]
           end
-          -- ERR-01: writefile raises (E482) on a read-only or vanished
-          -- target -- the read two lines above is already pcall'd, this
-          -- write must be too, or one bad file aborts every remaining table.
-          local ok_write = pcall(vim.fn.writefile, new_content, mt.source)
-          if ok_write then
+          -- `disk_lines` keeps CRLF, BOM and a missing final newline, and does not raise on a
+          -- read-only target: one bad file must not abort every remaining table (ERR-01).
+          if disk_lines.write(mt.source, new_content, meta) then
             mark_written(ti, lines)
             wrote_file = wrote_file + 1
           else

@@ -161,7 +161,8 @@ end
 ---@param opts? { skip_fences?: boolean }
 ---@return table[]
 function M.get_tables_from_file(path, opts)
-  local ok, lines = pcall(vim.fn.readfile, path)
+  -- as the write-back reads it: without the CR of a CRLF file
+  local ok, lines = pcall(require("markdown.util.disk_lines").read, path)
   if not ok or not lines then return {} end
   local tables = M.get_tables_from_lines(lines, opts)
   for _, t in ipairs(tables) do
