@@ -710,7 +710,10 @@ return {
       { name = "MDTableLint", desc = "Flag table structural issues via vim.diagnostic" },
       { name = "MDTableFixMissingSeparator", desc = "Insert missing separator lines" },
       { name = "MDTableDebug", desc = "Print the resolved column-width plan" },
-      { name = "MDTableToCSV [path]", desc = "Export the table at the cursor as CSV" },
+      {
+        name = "MDTableToCSV[!] [path]",
+        desc = "Export the table at the cursor as CSV; ! overwrites an existing file unasked",
+      },
       { name = "MDTableFromCSV [path]", desc = "Insert a GFM table parsed from CSV" },
       {
         name = "TableViewToggle",

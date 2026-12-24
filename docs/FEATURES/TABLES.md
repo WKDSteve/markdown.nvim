@@ -98,7 +98,7 @@ rows of the same logical row. Off by default — nothing changes until a
   `:MDTableProfile {compact|docs|wide}`, `:MDTableCol {inc|dec} [n]`,
   `:MDTableAlign {cycle|left|center|right}`, `:MDTableFlavor {github|loose}`,
   `:MDTableLint`, `:MDTableFixMissingSeparator`, `:MDTableDebug`,
-  `:MDTableToCSV [path]`, `:MDTableFromCSV [path]`
+  `:MDTableToCSV[!] [path]`, `:MDTableFromCSV [path]`
 - **Format with a width cap:** `:Markdown table format max=40` (also
   `<leader>mtf` and table mode when `table.wrap.enabled = true`) wraps long cells
   onto shared continuation rows, for the cursor, buffer, `scope=cwd` and file

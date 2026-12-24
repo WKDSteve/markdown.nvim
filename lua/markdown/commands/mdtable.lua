@@ -634,11 +634,36 @@ end
 -- CSV roundtrip
 -- ─────────────────────────────────────────────────────────────────────────────
 
----`:MDTableToCSV [path]` — table at cursor -> CSV file, or `+` register.
+---@internal
+---@param target string  absolute path
+---@param shown string  the path as the messages name it
+---@param text string
+---@return boolean ok
+local function write_csv(target, shown, text)
+  local fh, err = io.open(target, "w")
+  if not fh then
+    notify.error(string.format("Cannot write %q: %s", shown, tostring(err)))
+    return false
+  end
+  -- a full disk shows in `close` at the latest, when the buffered text goes out
+  local wrote, write_err = fh:write(text)
+  local closed, close_err = fh:close()
+  if not wrote or not closed then
+    notify.error(string.format("Cannot write %q: %s", shown, tostring(write_err or close_err)))
+    return false
+  end
+  notify.info("Wrote CSV to " .. shown)
+  return true
+end
+
+---`:MDTableToCSV[!] [path]` — table at cursor -> CSV file, or `+` register.
+---An existing file is only overwritten after a question, or at once with
+---`opts.force` (`!`). Without a UI there is nobody to ask, so it is refused.
 ---@param bufnr integer?
 ---@param path string?
----@return boolean ok
-function M.to_csv(bufnr, path)
+---@param opts { force?: boolean }?
+---@return boolean ok  false as well while the question is open: nothing is written yet
+function M.to_csv(bufnr, path, opts)
   bufnr = bufnr or api.nvim_get_current_buf()
   local parsed = table_at_cursor(bufnr)
   if not parsed then
@@ -650,19 +675,36 @@ function M.to_csv(bufnr, path)
     -- expand_path, not vim.fn.expand (SEC-34): `path` is a user-typed
     -- command argument, not a Vim cmdline special.
     local expanded = expand_path(path)
-    local fh, err = io.open(expanded, "w")
-    if not fh then
-      notify.error(string.format("Cannot write %q: %s", expanded, tostring(err)))
+    -- Text and absolute path are fixed here: the answer comes later, when the
+    -- buffer or the working directory may be another one.
+    local target = vim.fn.fnamemodify(expanded, ":p")
+    local text = table.concat(csv_lines, "\n") .. "\n"
+    -- Only a regular file has content to lose (not /dev/stdout or a pipe).
+    local stat = vim.uv.fs_stat(target)
+    if not stat or stat.type ~= "file" or (opts and opts.force) then
+      return write_csv(target, expanded, text)
+    end
+
+    local ok_confirm, confirm = pcall(require, "ui.kit.confirm")
+    if not ok_confirm or #api.nvim_list_uis() == 0 then
+      notify.warn(
+        string.format(
+          "%s exists and was not overwritten; use :MDTableToCSV! (Lua: force = true) to overwrite it",
+          expanded
+        )
+      )
       return false
     end
-    -- a full disk shows in `close` at the latest, when the buffered text goes out
-    local wrote, write_err = fh:write(table.concat(csv_lines, "\n") .. "\n")
-    local closed, close_err = fh:close()
-    if not wrote or not closed then
-      notify.error(string.format("Cannot write %q: %s", expanded, tostring(write_err or close_err)))
-      return false
-    end
-    notify.info("Wrote CSV to " .. expanded)
+    confirm.open({
+      title = "markdown.nvim",
+      question = string.format("%s exists. Overwrite it with the CSV export?", expanded),
+      choices = { "Overwrite", "Cancel" },
+      default = "Cancel",
+      on_answer = function(choice)
+        if choice == "Overwrite" then write_csv(target, expanded, text) end
+      end,
+    })
+    return false
   else
     -- `clipboard.copy`, not a bare `pcall(vim.fn.setreg, ...)`: that pcall
     -- only proves the call didn't raise, and setreg("+", ...) never raises

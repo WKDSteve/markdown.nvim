@@ -150,7 +150,7 @@ default.
 | `:MDTableLint` | Flag unequal cell counts, missing separators, empty header cells (`vim.diagnostic`, namespace `markdown_table`) |
 | `:MDTableFixMissingSeparator` | Insert a separator line after every table block missing one |
 | `:MDTableDebug` | Print the resolved column-width plan (avail/pipes/padding/sum, per-column width/natural/min/max/mode) |
-| `:MDTableToCSV [path]` | Export the table at the cursor as CSV, to `path` or the `+` register |
+| `:MDTableToCSV[!] [path]` | Export the table at the cursor as CSV, to `path` or the `+` register; asks before it overwrites an existing file, `!` overwrites unasked |
 | `:MDTableFromCSV [path]` | Insert a GFM table below the cursor, parsed from CSV (`path` or the `+` register) |
 
 Vim user-command names may only contain alphanumerics, so the original
