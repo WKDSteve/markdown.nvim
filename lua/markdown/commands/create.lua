@@ -9,15 +9,16 @@ local M = {}
 local uv = vim.uv or vim.loop
 local expand_path = require("lib.nvim.cross.fs.expand_path")
 
---- Resolve a link target to an absolute path, relative to the buffer dir.
+---@param p string
+---@return boolean
+local function is_absolute(p) return p:match("^/") ~= nil or p:match("^%a:[/\\]") ~= nil end
+
+--- `target` as an absolute path, relative to the buffer dir. Its variables are left alone.
 ---@param target string
 ---@param base_dir string
 ---@return string
-local function resolve(target, base_dir)
-  -- expand_path, not vim.fn.expand (SEC-34): `target` is a link target
-  -- the user typed when creating the file, not a Vim cmdline special.
-  target = expand_path(target)
-  if not (target:match("^/") or target:match("^%a:[/\\]")) then
+local function locate(target, base_dir)
+  if not is_absolute(target) then
     target = ((base_dir ~= "" and base_dir) or vim.fn.getcwd()) .. "/" .. target
   end
   -- `new.md#section` asks for new.md, unless a file has that very name. Only the last component: a folder may be `C#`.
@@ -25,6 +26,27 @@ local function resolve(target, base_dir)
     target = require("markdown.util.path").percent_decode((target:gsub("#[^/\\]*$", "")))
   end
   return vim.fn.fnamemodify(target, ":p")
+end
+
+--- Resolve a link target the way following the link does: the literal name if it exists, then the one with `~` and
+--- variables expanded. With neither on disk, `$NAME` is a variable when it stands for a folder that is not there under
+--- its literal name and the path with its value is absolute (`$NOTES/x.md`), else a part of the name to create.
+---@param target string
+---@param base_dir string
+---@return string
+local function resolve(target, base_dir)
+  -- expand_path, not vim.fn.expand (SEC-34): `target` is a link target
+  -- the user typed when creating the file, not a Vim cmdline special.
+  local expanded = expand_path(target)
+  if expanded == target or target:match("^~") then return locate(expanded, base_dir) end
+  local literal, meant = locate(target, base_dir), locate(expanded, base_dir)
+  if uv.fs_stat(literal) then return literal end
+  if uv.fs_stat(meant) then return meant end
+  local folder = target:match("^(.-%$[^/\\]*)[/\\]") or target:match("^(.-%%[%w_]+%%[^/\\]*)[/\\]")
+  if folder and is_absolute(expanded) and not uv.fs_stat(locate(folder, base_dir)) then
+    return meant
+  end
+  return literal
 end
 
 --- Ensure a path exists. Trailing slash => directory, otherwise a file (with
