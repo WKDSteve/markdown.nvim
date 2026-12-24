@@ -18,14 +18,14 @@ local function is_absolute(p) return p:match("^/") ~= nil or p:match("^%a:[/\\]"
 ---@param base_dir string
 ---@return string
 local function locate(target, base_dir)
-  if not is_absolute(target) then
-    target = ((base_dir ~= "" and base_dir) or vim.fn.getcwd()) .. "/" .. target
-  end
+  local folder = is_absolute(target) and ""
+    or ((base_dir ~= "" and base_dir) or vim.fn.getcwd()) .. "/"
   -- `new.md#section` asks for new.md, unless a file has that very name. Only the last component: a folder may be `C#`.
-  if not uv.fs_stat(target) then
+  -- Only the link is decoded: the folder of the note is a real name, also one like `a%20b`.
+  if not uv.fs_stat(folder .. target) then
     target = require("markdown.util.path").percent_decode((target:gsub("#[^/\\]*$", "")))
   end
-  return vim.fn.fnamemodify(target, ":p")
+  return vim.fn.fnamemodify(folder .. target, ":p")
 end
 
 --- Resolve a link target the way following the link does: the literal name if it exists, then the one with `~` and
