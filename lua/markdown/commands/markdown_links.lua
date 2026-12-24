@@ -40,7 +40,11 @@ end
 ---@param title string
 ---@param path string
 ---@return string
-local function make_link(title, path) return string.format("[%s](%s)", title, path) end
+local function make_link(title, path)
+  -- a target with a blank in it is a link only between angle brackets
+  if path:find("%s") then path = "<" .. path .. ">" end
+  return string.format("[%s](%s)", title, path)
+end
 
 ---@internal
 ---@param path string
@@ -63,6 +67,11 @@ local function scan(dir, opts, out)
     if not name then break end
     if not is_ignored(name, opts) then
       local full_path = join_path(dir, name)
+      -- a linked file is listed like a file; a linked folder is not walked
+      if type_ == "link" then
+        local st = uv.fs_stat(full_path)
+        type_ = st and st.type == "file" and "file" or type_
+      end
       if type_ == "file" then
         out[#out + 1] = full_path
       elseif type_ == "directory" and opts.recursive then

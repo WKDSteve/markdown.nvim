@@ -85,7 +85,8 @@ function M.collect(bufnr)
         end
       elseif path and path ~= "" and not is_external(path) then
         local full = resolve_path(bufnr, path)
-        if uv.fs_stat(full) == nil then
+        -- a file may be called `a#b.md`
+        if uv.fs_stat(full) == nil and uv.fs_stat(resolve_path(bufnr, lk.target)) == nil then
           out[#out + 1] = {
             lnum = lk.lnum - 1,
             col = lk.col,

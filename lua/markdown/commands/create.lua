@@ -21,6 +21,8 @@ local function resolve(target, base_dir)
     return vim.fn.fnamemodify(target, ":p")
   end
   local base = (base_dir ~= "" and base_dir) or vim.fn.getcwd()
+  -- `new.md#section` asks for new.md, unless a file has that very name
+  if not uv.fs_stat(base .. "/" .. target) then target = target:gsub("#.*$", "") end
   return vim.fn.fnamemodify(base .. "/" .. target, ":p")
 end
 

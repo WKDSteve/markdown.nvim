@@ -247,6 +247,10 @@ function M.handle_cursor_action(opts)
   if ext and ext.target then
     local target = ext.target
     local fragment = ext.fragment
+    -- `a#b.md` may be the name of a file, not an anchor in `a`
+    if fragment and uv.fs_stat(resolve_target_path(target .. "#" .. fragment) or "") then
+      target, fragment = target .. "#" .. fragment, nil
+    end
     local resolved = resolve_target_path(target)
     if not resolved then
       notify.warn("External anchor: could not resolve target: " .. tostring(target))

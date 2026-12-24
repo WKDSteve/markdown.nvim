@@ -152,10 +152,11 @@ end
 ---@return string? fragment
 local function parse_href_target(s)
   if not s or s == "" then return nil end
-  if s:match("^<.+>$") then s = s:sub(2, -2) end
-  s = trim(s)
+  -- between angle brackets a name may hold spaces
+  local bracketed = trim(s):match("^<([^>]+)>")
+  s = bracketed or trim(s)
   if not s then return nil end
-  local token = s:match("^(%S+)") or s
+  local token = bracketed or s:match("^(%S+)") or s
   local before, frag = token:match("^(.-)#(.-)$")
   if before then return trim(before), trim(frag) end
   return token, nil

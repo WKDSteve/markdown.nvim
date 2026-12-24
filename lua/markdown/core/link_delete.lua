@@ -137,10 +137,10 @@ end
 ---@param lnum integer
 ---@return integer
 local function count_others(refs, self_file, lnum)
-  local wanted = self_file ~= "" and path.normalize(self_file):lower() or nil
+  local wanted = self_file ~= "" and path.key(self_file) or nil
   local n = 0
   for _, ref in ipairs(refs) do
-    local same = wanted ~= nil and path.normalize(ref.file):lower() == wanted and ref.line == lnum
+    local same = wanted ~= nil and path.key(ref.file) == wanted and ref.line == lnum
     if not same then n = n + 1 end
   end
   return n

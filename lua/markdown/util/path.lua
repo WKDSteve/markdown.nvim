@@ -185,6 +185,36 @@ local function drive_fallback_if_exists(collapsed)
   return collapsed
 end
 
+--- `target` with `~` and variables expanded, unless a file or folder has the literal name (`$HOME.md`).
+---@internal
+---@param target string
+---@param first_base? string
+---@return string
+local function expand_target(target, first_base)
+  local plain = to_slashes(target)
+  local expanded = to_slashes(expand_path(plain))
+  if expanded == plain or plain:match("^~") then return expanded end
+  if is_absolute(plain) then return uv.fs_stat(plain) and plain or expanded end
+  for _, base in ipairs(candidate_bases(first_base)) do
+    if uv.fs_stat(collapse(base .. "/" .. plain)) then return plain end
+  end
+  return expanded
+end
+
+--- One spelling per file, to compare two absolute paths: links in the folder part are resolved (a buffer opened as
+--- `~/.config/nvim/x.md` lives in the dotfiles folder the link points at), and upper and lower case count as one only
+--- where the file system does the same.
+---@param p string
+---@return string
+function M.key(p)
+  p = collapse(to_slashes(p))
+  local dir, name = p:match("^(.*)/([^/]+)$")
+  local real = dir and uv.fs_realpath(dir == "" and "/" or dir)
+  if real then p = to_slashes(real):gsub("/$", "") .. "/" .. name end
+  if vim.fn.has("win32") == 1 or vim.fn.has("mac") == 1 then p = p:lower() end
+  return p
+end
+
 --- Resolve a raw link target to an absolute filesystem path (OS-native seps),
 --- against an explicit base directory list (see `candidate_bases`).
 ---@param target string
@@ -194,7 +224,7 @@ local function resolve_impl(target, first_base)
   if not target or target == "" then return nil end
   if target:match("^%w[%w+.%-]*://") then return target end
 
-  local expanded = to_slashes(expand_path(to_slashes(target)))
+  local expanded = expand_target(target, first_base)
 
   if is_absolute(expanded) then return to_os(drive_fallback_if_exists(collapse(expanded))) end
 
@@ -242,7 +272,7 @@ function M.resolve_traced(target, base_dir)
   if not target or target == "" then return nil, nil, false end
   if target:match("^%w[%w+.%-]*://") then return target, nil, false end
 
-  local expanded = to_slashes(expand_path(to_slashes(target)))
+  local expanded = expand_target(target, base_dir)
   if is_absolute(expanded) then
     return to_os(drive_fallback_if_exists(collapse(expanded))), nil, true
   end
