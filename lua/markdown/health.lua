@@ -194,6 +194,19 @@ function M.check()
     )
   end
 
+  -- Optional companions behind :Markdown export and :Markdown image.
+  local companions = {
+    { "pdfport.nvim", "pdfport", ":Markdown export" },
+    { "images.nvim", "images", ":Markdown image" },
+  }
+  for _, dep in ipairs(companions) do
+    if pcall(require, dep[2]) then
+      ok(dep[1] .. " found: " .. dep[3] .. " available")
+    else
+      info(dep[1] .. " not installed: " .. dep[3] .. " unavailable")
+    end
+  end
+
   -- Fenced-block scope (treat ```markdown/md/mdx/… blocks as sub-documents).
   local fs = cfg.fenced_scope or {}
   if fs.enable == false then
