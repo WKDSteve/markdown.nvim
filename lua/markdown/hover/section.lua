@@ -45,10 +45,11 @@ function M.file_anchor(target, opts)
   f:close()
 
   local wanted = (target.anchor or ""):lower()
+  local in_code = require("markdown.util.fence").mask(all)
   local start_idx
   for i, line in ipairs(all) do
     local hashes, title = line:match("^(#+)%s+(.*)$")
-    if hashes and slug.gfm(title):lower() == wanted then
+    if hashes and not in_code[i] and slug.gfm(title):lower() == wanted then
       start_idx = i
       break
     end
@@ -70,7 +71,8 @@ function M.file_anchor(target, opts)
     local hashes = all[i]:match("^(#+)%s")
     -- Stop at the next heading of the same or a higher level: that is where
     -- this section ends.
-    if hashes and #hashes <= level then break end
+    -- `# install` in a shell block is a comment, not the next section
+    if hashes and not in_code[i] and #hashes <= level then break end
     out[#out + 1] = all[i]
   end
 
@@ -89,10 +91,11 @@ function M.anchor(target, opts, bufnr)
   local all = api.nvim_buf_get_lines(bufnr, 0, -1, false)
 
   local wanted = (target.anchor or ""):lower()
+  local in_code = require("markdown.util.fence").mask(all)
   local start_idx
   for i, line in ipairs(all) do
     local hashes, title = line:match("^(#+)%s+(.*)$")
-    if hashes and slug.gfm(title):lower() == wanted then
+    if hashes and not in_code[i] and slug.gfm(title):lower() == wanted then
       start_idx = i
       break
     end
@@ -113,7 +116,8 @@ function M.anchor(target, opts, bufnr)
       break
     end
     local hashes = all[i]:match("^(#+)%s")
-    if hashes and #hashes <= level then break end
+    -- `# install` in a shell block is a comment, not the next section
+    if hashes and not in_code[i] and #hashes <= level then break end
     out[#out + 1] = all[i]
   end
 
