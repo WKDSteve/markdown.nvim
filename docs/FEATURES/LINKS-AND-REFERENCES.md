@@ -133,12 +133,12 @@ informed one rather than a reflex. On any other line — no link, a URL, a
 `mailto:`, an in-document `#anchor`, a directory, or a target that is not on
 disk — it is plain `dd`, `v:count` included.
 
-The count covers every `*.md` below the current directory, in hidden folders
+The count covers every `*.md` of the repository the file lives in (without
+one: below the current directory), in hidden folders, in `build` or `.github`
 and in what git ignores too, and every kind of link: inline (also with an
 `#anchor`, a badge, a text that began on the line before), `[ref]: target`,
-and HTML `href` / `src`. Not searched are the folders of lib.nvim's ignore
-list (`.git`, `node_modules`, `.github`, `build`, `dist`, `out`, `target`,
-`bin`, ...). When a file or folder could not be read the dialog says that the
+and HTML `href` / `src`. Only `.git` and `node_modules` are left out. A search
+that takes longer than a second says so, and the editor stays usable. When a file or folder could not be read the dialog says that the
 count may be incomplete.
 
 Both the reference scan and the dialog are asynchronous, so the buffer is
