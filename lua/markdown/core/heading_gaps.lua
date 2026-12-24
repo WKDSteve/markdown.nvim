@@ -6,11 +6,6 @@ local notify = require("markdown.util.notify").create("[markdown.core.heading_ga
 
 local M = {}
 
--- A fenced-code delimiter line: 3+ backticks or 3+ tildes, then an optional
--- info string. `{3,}` is NOT a Lua-pattern quantifier (it matches the literal
--- characters `{3,}`), so three-or-more is spelled out explicitly.
-local FENCE_LINE = "^%s*[`~][`~][`~]+%S*%s*$"
-
 ---@class Mkdn.HeadingGap
 ---@field lnum integer      1-based line of the offending heading
 ---@field level integer     Its actual level (e.g. 3 for `###`)
@@ -26,13 +21,11 @@ local FENCE_LINE = "^%s*[`~][`~][`~]+%S*%s*$"
 function M.find_gaps(bufnr)
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   local gaps = {}
-  local in_fence = false
+  local fenced = require("markdown.util.fence").tracker()
   local last_level = 0
 
   for i, line in ipairs(lines) do
-    if line:match(FENCE_LINE) then
-      in_fence = not in_fence
-    elseif not in_fence then
+    if not fenced(line) then
       local hashes, title = line:match("^(%s*#+)%s+(.*%S)")
       if hashes and title then
         local level = #hashes:gsub("%s", "")

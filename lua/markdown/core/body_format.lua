@@ -17,31 +17,9 @@ local api = vim.api
 local inline_segment = require("markdown.core.inline_segment")
 local emphasis = require("markdown.core.emphasis")
 local disk_lines = require("markdown.util.disk_lines")
+local fence = require("markdown.util.fence")
 
 local M = {}
-
--- A run of 3+ of the same fence character (`` ` `` or `~`), optionally
--- indented, optionally followed by an info string. A plain `[`~][`~][`~]+`
--- character-class pattern would also match a nonsense mixed run like "`~~"
--- as a fence -- Lua patterns can't express "N times the same captured char"
--- with a quantified back-reference (`%1+` is not valid repetition; only a
--- fixed count of literal `%1`s is), so the run is captured as one blob and
--- checked for uniformity in code instead.
-local FENCE_RUN_PAT = "^%s*([`~]+)%S*%s*$"
-
---- Whether `line` opens/closes a fenced code block: 3+ of the *same*
---- backtick or tilde character.
----@param line string
----@return boolean
-local function is_fence_line(line)
-  local run = line:match(FENCE_RUN_PAT)
-  if not run or #run < 3 then return false end
-  local first = run:sub(1, 1)
-  for i = 2, #run do
-    if run:sub(i, i) ~= first then return false end
-  end
-  return true
-end
 
 --- Whether `line` is a thematic break (`***`, `- - -`, `___`, ...): 3+ of the
 --- same `*`/`-`/`_` character, optionally spaced out, and nothing else.
@@ -136,13 +114,9 @@ M.OPS = {
 ---@return string[] out
 ---@return integer removed
 local function collapse_blank_lines(lines)
-  local out, removed, prev_blank, in_fence = {}, 0, false, false
+  local out, removed, prev_blank, fenced = {}, 0, false, fence.tracker()
   for _, line in ipairs(lines) do
-    if is_fence_line(line) then
-      in_fence = not in_fence
-      out[#out + 1] = line
-      prev_blank = false
-    elseif in_fence then
+    if fenced(line) then
       out[#out + 1] = line
       prev_blank = false
     else
@@ -171,16 +145,13 @@ local function apply_line_ops(lines, ops)
   end
 
   local out, changed = {}, 0
-  local in_fence = false
+  local fenced = fence.tracker()
   local in_front_matter = lines[1] == "---"
   for idx, line in ipairs(lines) do
     if in_front_matter then
       out[idx] = line
       if idx > 1 and line == "---" then in_front_matter = false end
-    elseif is_fence_line(line) then
-      in_fence = not in_fence
-      out[idx] = line
-    elseif in_fence then
+    elseif fenced(line) then
       out[idx] = line
     else
       local cur, line_changed = line, false

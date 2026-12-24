@@ -26,11 +26,6 @@ local function frontmatter_end(bufnr)
   return 0
 end
 
--- A fenced-code delimiter line: 3+ backticks or 3+ tildes, then an optional info
--- string. `{3,}` is NOT a Lua-pattern quantifier (it matches the literal chars
--- `{3,}`), so three-or-more is spelled out explicitly.
-local FENCE_LINE = "^%s*[`~][`~][`~]+%S*%s*$"
-
 -- Shared with core.refs so generated anchors and repaired links never drift.
 local slug_mod = require("markdown.core.slug")
 local view_track = require("markdown.util.view_track")
@@ -209,7 +204,7 @@ function M.update_markdown_toc(header_line, opts)
   end
 
   local toc_lines = {}
-  local in_fence = false
+  local fenced = require("markdown.util.fence").tracker()
   local seen_count = {}
   local scan_start = scan_lower
 
@@ -218,9 +213,7 @@ function M.update_markdown_toc(header_line, opts)
 
     local in_toc_block = existing_start and i >= existing_start and i <= existing_end
 
-    if line:match(FENCE_LINE) then
-      in_fence = not in_fence
-    elseif not in_fence and not in_toc_block and not excluded(i) then
+    if not fenced(line) and not in_toc_block and not excluded(i) then
       local hashes, title = line:match("^(%s*#+)%s+(.*%S)")
       if hashes and title then
         local level = (#hashes:gsub("%s", "")) - 0
@@ -249,10 +242,14 @@ function M.update_markdown_toc(header_line, opts)
   if existing_start then
     insert_at = existing_start
   else
+    -- never in front of a `##` line inside a code block: that would put the TOC into the block
+    local in_code = require("markdown.util.fence").mask(
+      vim.api.nvim_buf_get_lines(bufnr, scan_start - 1, scan_upper, false)
+    )
     local first_level1_idx = nil
     for i = scan_start, scan_upper do
       local l = vim.api.nvim_buf_get_lines(bufnr, i - 1, i, false)[1] or ""
-      if l:match("^%s*#%s+[^#]") and not excluded(i) then
+      if l:match("^%s*#%s+[^#]") and not in_code[i - scan_start + 1] and not excluded(i) then
         first_level1_idx = i
         break
       end
@@ -262,7 +259,7 @@ function M.update_markdown_toc(header_line, opts)
       local first_level2_idx = nil
       for j = first_level1_idx + 1, scan_upper do
         local lj = vim.api.nvim_buf_get_lines(bufnr, j - 1, j, false)[1] or ""
-        if lj:match("^%s*##%s+") then
+        if lj:match("^%s*##%s+") and not in_code[j - scan_start + 1] then
           first_level2_idx = j
           break
         end
