@@ -187,9 +187,13 @@ end
 local function search_roots(target, self_file)
   local dirs = { vim.fn.getcwd() }
   for _, file in ipairs({ target, self_file }) do
-    local git = file ~= ""
-      and vim.fs.find(".git", { path = vim.fs.dirname(file), upward = true, limit = 1 })[1]
-    if git then dirs[#dirs + 1] = vim.fs.dirname(git) end
+    -- not `vim.fs.find`: that puts the value of a variable for the `$NAME` of a folder in what it answers
+    for dir in vim.fs.parents(file ~= "" and file or "/") do
+      if uv.fs_stat(vim.fs.joinpath(dir, ".git")) then
+        dirs[#dirs + 1] = dir
+        break
+      end
+    end
   end
   local roots, keys = {}, {}
   for _, dir in ipairs(dirs) do
