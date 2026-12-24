@@ -282,7 +282,13 @@ function M.toggle_visual_bold()
   local check_end = math.min(#line, ecol + 3)
   local extended = line:sub(check_start + 1, check_end)
 
-  if extended:match("^%*%*.-%*%*$") then
+  local selected = line:sub(scol + 1, ecol + 1)
+  if is_bold(selected) and not selected:sub(3, -3):find("**", 1, true) then
+    -- the markers are part of the selection: they go, there is nothing outside of it to look at
+    local inner = selected:sub(3, -3)
+    api.nvim_buf_set_text(bufnr, row, scol, row, ecol + 1, { inner })
+    reselect_visual(row, scol, scol + math.max(#inner, 1) - 1)
+  elseif scol >= 2 and extended:match("^%*%*.-%*%*$") then
     local inner_start = scol - 2
     local inner_end = ecol + 3
     local unwrapped = line:sub(scol + 1, ecol + 1)
