@@ -14,7 +14,7 @@ return function(H)
 
   ---@type { argv: string[], on_exit: fun(code: integer)|nil, env: table<string, string>|nil }[]
   local spawned
-  local ui_calls
+  local ui_calls, ui_opts
 
   local function reset(target_os)
     platform._reset()
@@ -24,8 +24,9 @@ return function(H)
       spawned[#spawned + 1] = { argv = argv, on_exit = on_exit, env = env }
       return true
     end
-    vim.ui.open = function(t)
+    vim.ui.open = function(t, o)
       ui_calls[#ui_calls + 1] = t
+      ui_opts = o
       return {}, nil
     end
   end
@@ -56,6 +57,8 @@ return function(H)
   eq((spawned[2].env or {}).MARKDOWN_NVIM_OPEN_TARGET, URL, "and the URL as a value")
   platform.open(URL)
   eq(#ui_calls, 1, "and once more to vim.ui.open")
+  eq(ui_calls[1], URL, "with the URL untouched")
+  eq(ui_opts and ui_opts.cmd and ui_opts.cmd[1], "rundll32.exe", "and not through cmd.exe")
   platform.open(URL)
   eq(spawned[3].argv[1], "rundll32.exe", "then around to the first one again")
 
