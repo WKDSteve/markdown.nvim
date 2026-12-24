@@ -10,6 +10,10 @@ return {
   engine = "rpc",
   sizes = { { rows = 12, cols = 40 } },
   steps = {
+    {
+      lua = [[dofile(vim.fn.getcwd() .. "/TESTS/support/nvim011.lua")]],
+      note = "Neovim 0.11 highlights Markdown with treesitter too, as 0.12 does by itself",
+    },
     { lua = 'vim.opt.shortmess:append("I")' },
     {
       lua = [[local ok, cma = pcall(require, "color_my_ascii")

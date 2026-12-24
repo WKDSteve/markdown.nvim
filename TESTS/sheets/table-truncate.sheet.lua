@@ -10,6 +10,10 @@ return {
   task = "markdown.nvim/tabellen-kuerzung-und-zellen-popup-im-echten-fenster-pruefen",
   engine = "rpc",
   steps = {
+    {
+      lua = [[dofile(vim.fn.getcwd() .. "/TESTS/support/nvim011.lua")]],
+      note = "Neovim 0.11 highlights Markdown with treesitter too, as 0.12 does by itself",
+    },
     { lua = 'vim.opt.shortmess:append("I")' },
     {
       lua = [[local ok, cma = pcall(require, "color_my_ascii")
