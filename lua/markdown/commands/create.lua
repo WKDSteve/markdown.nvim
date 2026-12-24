@@ -59,20 +59,24 @@ local function is_local_path(target)
   if target == "" then return false end
   if target:match("^#") then return false end -- in-document anchor
   if target:match("^%a[%w+.-]*://") then return false end -- url scheme (http, file, ...)
-  if target:match("^mailto:") then return false end
+  -- any other scheme (mailto:, tel:, data:); one letter is a Windows drive
+  if target:match("^%a[%w+.-]+:") then return false end
   return true
 end
 
 ---@internal
 ---@param lines string[]
 ---@param base_dir string
-local function do_fs(lines, base_dir)
+---@param first integer    line number of `lines[1]` in the buffer
+---@param in_code boolean[]  per buffer line: inside a fenced code block
+local function do_fs(lines, base_dir, first, in_code)
   local scan = require("markdown.core.link_scan")
   local created, existed, errors = {}, 0, {}
   local seen = {}
 
   for i, line in ipairs(lines) do
-    for _, lk in ipairs(scan.from_line(line, i)) do
+    -- a link shown in a code block is an example, not a file somebody wants
+    for _, lk in ipairs(in_code[first + i - 1] and {} or scan.from_line(line, i)) do
       if lk.kind == "mdlink" and is_local_path(lk.target) then
         local path = resolve(lk.target, base_dir)
         if not seen[path] then
@@ -135,7 +139,8 @@ function M.run(argv, ctx)
   end
 
   local lines = vim.api.nvim_buf_get_lines(bufnr, l1 - 1, l2, false)
-  subcommands[sub](lines, base_dir)
+  local all = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  subcommands[sub](lines, base_dir, l1, require("markdown.util.fence").mask(all))
 end
 
 ---@param arglead string
