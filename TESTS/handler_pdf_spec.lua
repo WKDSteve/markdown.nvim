@@ -32,7 +32,7 @@ return function(H)
     -- point of the case, not a second definition of it.
     ---@diagnostic disable-next-line: duplicate-set-field
     vim.ui.open = function(p)
-      system_opened = p
+      system_opened = p:gsub("\\", "/") -- Windows gets backslashes
       return true, nil
     end
 
@@ -92,7 +92,7 @@ return function(H)
     -- point of the case, not a second definition of it.
     ---@diagnostic disable-next-line: duplicate-set-field
     vim.ui.open = function(p)
-      system_opened = p
+      system_opened = p:gsub("\\", "/") -- Windows gets backslashes
       return true, nil
     end
 
