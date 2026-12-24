@@ -98,8 +98,9 @@ local function apply_renames(bufnr, renames)
   local lines = api.nvim_buf_get_lines(bufnr, 0, -1, false)
   local replaced = 0
 
+  local in_code = require("markdown.util.fence").mask(lines)
   for i, line in ipairs(lines) do
-    if line:find("%]%(#") then
+    if not in_code[i] and line:find("%]%(#") then
       -- one pass: with `a -> b` and `b -> c` done one after the other, a link to `a` ended at `c`
       local new_line = line:gsub("%]%(#([^()]*)%)", function(old)
         local new = renames[old]
