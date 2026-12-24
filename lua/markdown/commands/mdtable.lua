@@ -655,8 +655,13 @@ function M.to_csv(bufnr, path)
       notify.error(string.format("Cannot write %q: %s", expanded, tostring(err)))
       return false
     end
-    fh:write(table.concat(csv_lines, "\n") .. "\n")
-    fh:close()
+    -- a full disk shows in `close` at the latest, when the buffered text goes out
+    local wrote, write_err = fh:write(table.concat(csv_lines, "\n") .. "\n")
+    local closed, close_err = fh:close()
+    if not wrote or not closed then
+      notify.error(string.format("Cannot write %q: %s", expanded, tostring(write_err or close_err)))
+      return false
+    end
     notify.info("Wrote CSV to " .. expanded)
   else
     -- `clipboard.copy`, not a bare `pcall(vim.fn.setreg, ...)`: that pcall
