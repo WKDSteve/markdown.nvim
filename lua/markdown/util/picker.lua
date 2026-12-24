@@ -69,7 +69,10 @@ local function select_telescope(items, opts, format, on_choose)
       sorter = tconf.values.generic_sorter({}),
       attach_mappings = function(bufnr, _map)
         actions.select_default:replace(function()
-          local entry = astate.get_selected_entry()
+          -- The picker's own selection, nil until its list is there: get_selected_entry() is one global for all
+          -- pickers and still names the entry of the last one until then.
+          local picker = astate.get_current_picker(bufnr)
+          local entry = picker and picker:get_selection()
           actions.close(bufnr)
           if entry and entry.value then on_choose(entry.value) end
         end)
