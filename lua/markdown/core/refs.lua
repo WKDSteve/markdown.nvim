@@ -100,12 +100,13 @@ local function apply_renames(bufnr, renames)
 
   for i, line in ipairs(lines) do
     if line:find("%]%(#") then
-      local new_line = line
-      for old, new in pairs(renames) do
-        local n
-        new_line, n = new_line:gsub("%]%(#" .. vim.pesc(old) .. "%)", "](#" .. new .. ")")
-        replaced = replaced + n
-      end
+      -- one pass: with `a -> b` and `b -> c` done one after the other, a link to `a` ended at `c`
+      local new_line = line:gsub("%]%(#([^()]*)%)", function(old)
+        local new = renames[old]
+        if not new then return nil end
+        replaced = replaced + 1
+        return "](#" .. new .. ")"
+      end)
       if new_line ~= line then api.nvim_buf_set_lines(bufnr, i - 1, i, false, { new_line }) end
     end
   end
