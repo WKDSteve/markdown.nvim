@@ -20,6 +20,10 @@ return {
   },
   steps = {
     {
+      lua = [[dofile(vim.fn.getcwd() .. "/TESTS/support/nvim011.lua")]],
+      note = "Neovim 0.11 highlights Markdown with treesitter too, as 0.12 does by itself",
+    },
+    {
       lua = [[vim.opt.shortmess:append("I"); vim.o.laststatus = 0; vim.o.ruler = false
       local P = dofile(vim.fn.getcwd() .. "/TESTS/support/plugins.lua")
       P.use({ "snacks.nvim", "pickers.nvim" })
