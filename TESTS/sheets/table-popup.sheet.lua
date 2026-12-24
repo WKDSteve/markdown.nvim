@@ -32,8 +32,13 @@ return {
       })
       vim.api.nvim_buf_set_lines(0, 0, -1, false, lines)
       vim.bo.filetype = "markdown"
+      vim.api.nvim_create_autocmd("CursorMoved", { once = true, callback = function() _G.moved = true end })
       vim.cmd("normal! G$2h") -- inside the last cell (the closing pipe belongs to no cell)]],
       note = "a table whose last cell sits at the right and bottom edge",
+    },
+    {
+      wait = [[_G.moved == true]],
+      note = "that move is reported: a CursorMoved still to come would close the popup",
     },
     {
       lua = 'require("markdown.core.table_popup").show(0, { force = true })',
