@@ -201,6 +201,29 @@ local function expand_target(target, first_base)
   return expanded
 end
 
+--- `target` with its `%XX` escapes decoded: a link writes `sp%20ace.md` for the file `sp ace.md`.
+---@param target string
+---@return string
+function M.percent_decode(target)
+  return (
+    target:gsub("%%(%x%x)", function(hex)
+      if hex ~= "00" then return string.char(tonumber(hex, 16)) end
+    end)
+  )
+end
+
+--- The absolute path for `p`: under its literal name when that exists (`100%41.md` is a file name too), else decoded.
+---@internal
+---@param p string
+---@return string path
+---@return boolean exists
+local function on_disk(p)
+  local literal = collapse(p)
+  if uv.fs_stat(literal) then return literal, true end
+  local decoded = collapse(M.percent_decode(p))
+  return decoded, decoded ~= literal and uv.fs_stat(decoded) ~= nil
+end
+
 --- One spelling per file, to compare two absolute paths: links in the folder part are resolved (a buffer opened as
 --- `~/.config/nvim/x.md` lives in the dotfiles folder the link points at), and upper and lower case count as one only
 --- where the file system does the same.
@@ -226,13 +249,13 @@ local function resolve_impl(target, first_base)
 
   local expanded = expand_target(target, first_base)
 
-  if is_absolute(expanded) then return to_os(drive_fallback_if_exists(collapse(expanded))) end
+  if is_absolute(expanded) then return to_os(drive_fallback_if_exists((on_disk(expanded)))) end
 
   local first
   for _, base in ipairs(candidate_bases(first_base)) do
-    local cand = collapse(base .. "/" .. expanded)
+    local cand, exists = on_disk(base .. "/" .. expanded)
     if not first then first = cand end
-    if uv.fs_stat(cand) then return to_os(cand) end
+    if exists then return to_os(cand) end
   end
 
   return to_os(first or collapse(expanded))
@@ -274,16 +297,16 @@ function M.resolve_traced(target, base_dir)
 
   local expanded = expand_target(target, base_dir)
   if is_absolute(expanded) then
-    return to_os(drive_fallback_if_exists(collapse(expanded))), nil, true
+    return to_os(drive_fallback_if_exists((on_disk(expanded)))), nil, true
   end
 
   local first, first_base
   for _, base in ipairs(candidate_bases(base_dir)) do
-    local cand = collapse(base .. "/" .. expanded)
+    local cand, exists = on_disk(base .. "/" .. expanded)
     if not first then
       first, first_base = cand, base
     end
-    if uv.fs_stat(cand) then return to_os(cand), base, false end
+    if exists then return to_os(cand), base, false end
   end
 
   return to_os(first or collapse(expanded)), first_base, false

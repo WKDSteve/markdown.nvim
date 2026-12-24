@@ -1,0 +1,113 @@
+-- TESTS/link_count_spec.lua — "who links to this file" guards a deletion (`DD`), so no kind of link and no folder may be
+-- missing from the count; and `sp%20ace.md` is a link to `sp ace.md`.
+---@diagnostic disable: need-check-nil
+
+return function(H)
+  local eq = H.eq
+  local file_refs = require("markdown.core.file_refs")
+  local path = require("markdown.util.path")
+  local executable = require("lib.nvim.cross.executable")
+  local exists = executable.exists
+
+  local root = vim.uv.fs_realpath(H.tmproot("mdnvim_linkcount")):gsub("\\", "/")
+  local function write(rel, lines)
+    vim.fn.mkdir(vim.fs.dirname(root .. "/" .. rel), "p")
+    vim.fn.writefile(lines, root .. "/" .. rel)
+  end
+
+  local run_ok, err = pcall(function()
+    vim.fn.mkdir(root .. "/.git", "p") -- makes rg read .gitignore
+    write(".gitignore", { "private/" })
+    write(".ignore", { "ignored.md" })
+    write("t.md", { "# T" })
+    write("sp ace.md", { "# S" })
+    write("a&b.md", { "# A" })
+
+    local links = {
+      ["plain.md"] = { "[a](t.md)" },
+      ["anchor.md"] = { "[a](./t.md#part)" },
+      ["title.md"] = { '[a](<t.md> "title")' },
+      ["badge.md"] = { "[![b](b.png)](t.md)" },
+      ["wrapped.md"] = { "see [a long", "text](t.md)" },
+      ["brackets.md"] = { "[a [b]](t.md)" },
+      ["definition.md"] = { "[a][r]", "", "[r]: t.md 'title'" },
+      ["html.md"] = { '<a href="t.md">x</a>' },
+      ["escaped.md"] = { "[a](%74.md)" },
+      ["private/note.md"] = { "[a](../t.md)" },
+      ["ignored.md"] = { "[a](t.md)" },
+      [".notes/n.md"] = { "[a](../t.md)" },
+    }
+    local want = vim.tbl_keys(links)
+    for rel, lines in pairs(links) do
+      write(rel, lines)
+    end
+    -- none of these is a link to t.md
+    write("no.md", { "`[a](t.md)`", "[^r]: t.md", "[a](#t.md)", "```", "[a](t.md)", "```", "t.md" })
+    write("node_modules/p/x.md", { "[a](../../t.md)" })
+    write("spaces.md", { "[a](sp%20ace.md)", "[b](<sp ace.md>)", "[c](sp%20ace.md#p)" })
+    write("amp.md", { '<img src="a&amp;b.md">' })
+
+    ---@param target string
+    ---@return string[] files
+    ---@return MarkdownFileRef[] refs
+    local function linking(target)
+      local refs, determined = file_refs.find_references(root .. "/" .. target, { root = root })
+      eq(determined, true, "every file was read")
+      local files = {}
+      for _, ref in ipairs(refs) do
+        files[#files + 1] = ref.file:gsub("\\", "/"):sub(#root + 2)
+      end
+      table.sort(files)
+      return files, refs
+    end
+
+    table.sort(want)
+    for _, with_rg in ipairs({ true, false }) do
+      executable.exists = function() return with_rg end
+      local how = with_rg and " (rg)" or " (without rg)"
+      eq(table.concat(linking("t.md"), " "), table.concat(want, " "), "links to t.md" .. how)
+      eq(#linking("sp ace.md"), 3, "links to a name with a space" .. how)
+      eq(#linking("a&b.md"), 1, "an HTML entity in the name" .. how)
+    end
+
+    -- a folder that cannot be read: the count is a lower bound, and says so
+    if vim.fn.has("win32") == 0 and vim.uv.getuid() ~= 0 then
+      write("locked/x.md", { "[a](../t.md)" })
+      vim.uv.fs_chmod(root .. "/locked", 0)
+      for _, with_rg in ipairs({ true, false }) do
+        executable.exists = function() return with_rg end
+        local refs, determined = file_refs.find_references(root .. "/t.md", { root = root })
+        eq(#refs, #want, "the readable files are counted")
+        eq(determined, false, "an unreadable folder is reported")
+      end
+      vim.uv.fs_chmod(root .. "/locked", 448)
+    end
+
+    -- a moved file: the link keeps its escapes and its anchor
+    local _, refs = linking("sp ace.md")
+    local new = {}
+    for i, ref in ipairs(refs) do
+      new[i] = file_refs.retarget(ref, root .. "/sub/new name.md")
+    end
+    eq(
+      table.concat(new, " | "),
+      "sub/new%20name.md | sub/new name.md | sub/new%20name.md#p",
+      "retarget"
+    )
+
+    -- ── %20: no dead link, opened and created under the decoded name ──
+    write("100%41.md", { "# literal" })
+    vim.cmd("edit " .. vim.fn.fnameescape(root .. "/spaces.md"))
+    eq(#require("markdown.core.link_diagnostics").collect(0), 0, "sp%20ace.md is no dead link")
+    eq(path.key(path.resolve("sp%20ace.md")), path.key(root .. "/sp ace.md"), "resolved decoded")
+    eq(path.key(path.resolve("100%41.md")), path.key(root .. "/100%41.md"), "a literal name wins")
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "[n](new%20one.md)", "[d](gone%20too.md)" })
+    eq(#require("markdown.core.link_diagnostics").collect(0), 2, "missing files are dead links")
+    require("markdown.commands.create").run({ "fs" })
+    eq(vim.fn.filereadable(root .. "/new one.md"), 1, "create fs makes `new one.md`")
+  end)
+  executable.exists = exists
+  vim.cmd("silent! %bwipeout!")
+  vim.fn.delete(root, "rf")
+  if not run_ok then error(err, 0) end
+end

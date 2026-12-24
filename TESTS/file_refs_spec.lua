@@ -182,8 +182,8 @@ return function(H)
     end
     write("docs/target.md", { "# Target" })
     write("docs/linker.md", { "[t](target.md)" })
-    -- the fallback walks deep folders, but never node_modules or a dot folder (what globpath never
-    -- showed either): only docs/linker.md and deep/a/b/linker.md count
+    -- the fallback walks deep and hidden folders, but never node_modules, like the rg search:
+    -- docs/linker.md, deep/a/b/linker.md and .hidden/note.md count
     vim.fn.mkdir(root3 .. "/deep/a/b", "p")
     write("deep/a/b/linker.md", { "[t](../../../docs/target.md)" })
     vim.fn.mkdir(root3 .. "/node_modules/pkg", "p")
@@ -208,7 +208,7 @@ return function(H)
     ok(refs_ok, "find_references: survives a forced rg error")
     eq(
       #refs,
-      2,
+      3,
       "find_references: rg error falls back to the glob scan instead of reporting 0 refs"
     )
 
@@ -228,7 +228,7 @@ return function(H)
     ok(done, "find_references_async: callback fired despite the forced rg error")
     eq(
       #(async_refs or {}),
-      2,
+      3,
       "find_references_async: rg error falls back to the glob scan instead of reporting 0 refs"
     )
   end)
