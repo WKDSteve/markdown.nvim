@@ -86,18 +86,21 @@ local function resolve_target_to_path(target)
   return path.resolve(target)
 end
 
+---@return boolean|nil ok  nil while the user is asked whether the program may start
 local function open_with_system_viewer(p)
-  local ok, err = platform.open(p)
-  if not ok and M.config.notify_on_error then
-    notify.error("Failed to open: " .. tostring(err or p))
-  end
-  return ok
+  return require("markdown.util.ask_program").before(p, function()
+    local ok, err = platform.open(p)
+    if not ok and M.config.notify_on_error then
+      notify.error("Failed to open: " .. tostring(err or p))
+    end
+    return ok
+  end)
 end
 
 --- Open an already-resolved path with the system application.
 ---@param p string
 ---@return boolean ok
-function M.system_open(p) return open_with_system_viewer(p) end
+function M.system_open(p) return open_with_system_viewer(p) ~= false end
 
 --- Open a resolved `.pdf` path. If pdfport.nvim is installed, ask whether to
 --- open with the system application or render it into a new buffer via
@@ -107,7 +110,7 @@ function M.system_open(p) return open_with_system_viewer(p) end
 ---@return boolean ok
 function M.open_pdf(p)
   local ok_pdfport = pcall(require, "pdfport")
-  if not ok_pdfport then return open_with_system_viewer(p) end
+  if not ok_pdfport then return M.system_open(p) end
 
   require("markdown.util.picker").select(
     { "System app", "pdfport (new buffer)" },
@@ -158,6 +161,7 @@ function M.open(line)
   end
 
   local ok = open_with_system_viewer(resolved)
+  if ok == nil then return true end
   if ok then
     if M.config.notify_on_error then notify.info("Opening -> " .. resolved) end
   else
