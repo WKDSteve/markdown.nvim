@@ -156,7 +156,9 @@ end
 local function literal_target(target)
   if target:match("^%a[%w+.-]+:") then return target end
   if not (target:find("%$[%w_{]") or target:find("%%[%w_]+%%")) then return target end
-  return (vim.uri_from_fname(vim.fn.fnamemodify(target, ":p")):gsub("%$", "%%24"))
+  local ok_lib, uri = pcall(require, "lib.nvim.uri")
+  local from_fname = ok_lib and uri.from_fname or vim.uri_from_fname
+  return (from_fname(vim.fn.fnamemodify(target, ":p")):gsub("%$", "%%24"))
 end
 
 ---@type Mkdn.Opener

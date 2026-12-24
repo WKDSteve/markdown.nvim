@@ -8,6 +8,9 @@ return function(H)
   local real_system, real_cmd = vim.system, vim.ui._get_open_cmd
   local real_os, real_default = platform.os, package.loaded["lib.nvim.cross.open_default"]
   local got
+  -- Neovim 0.13 has `vim.uri` and reports a call of `vim.uri_from_fname` as deprecated.
+  local real_from_fname, real_uri = vim.uri_from_fname, rawget(vim, "uri")
+  local old_calls = 0
   ---@diagnostic disable-next-line: duplicate-set-field
   vim.system = function(argv)
     got = argv[#argv]
@@ -19,8 +22,14 @@ return function(H)
     got = require("lib.nvim.cross.fs.expand_path")(target)
     return true
   end
+  local uri = require("lib.nvim.uri").from_fname(root)
+  vim.uri = real_uri or { from_fname = real_from_fname }
+  ---@diagnostic disable-next-line: duplicate-set-field
+  vim.uri_from_fname = function(...)
+    old_calls = old_calls + 1
+    return real_from_fname(...)
+  end
   local ok, err = pcall(function()
-    local uri = vim.uri_from_fname(root)
     for i, name in ipairs({ "vim.ui.open", "lib.nvim" }) do
       platform._reset()
       for _ = 1, i do
@@ -38,9 +47,11 @@ return function(H)
       end
       H.ok(not got:find("%24", 1, true), name .. ": an URL is not touched")
     end
+    H.eq(old_calls, 0, "the deprecated function is not called")
   end)
   vim.system, vim.ui._get_open_cmd, platform.os = real_system, real_cmd, real_os
   package.loaded["lib.nvim.cross.open_default"] = real_default
+  vim.uri, vim.uri_from_fname = real_uri, real_from_fname
   platform._reset()
   vim.env.MDLIT_OPEN = nil
   vim.fn.delete(root, "rf")
