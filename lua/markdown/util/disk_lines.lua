@@ -80,8 +80,12 @@ function M.write(path, lines, meta)
   -- makes the file end in one.
   if meta.final_newline and n > 0 then out[#out + 1] = "" end
 
-  local ok, res = pcall(vim.fn.writefile, out, path, "b")
-  return ok and res == 0
+  -- A temporary file and a rename: `writefile` empties the file first, and a full disk or a crash in the middle left
+  -- half a document. Binary mode of `readfile` hands a NUL over as "\n", so it goes back as one.
+  for i, line in ipairs(out) do
+    out[i] = line:gsub("\n", "\0")
+  end
+  return (require("lib.nvim.fs.write.atomic")(path, table.concat(out, "\n"), { tag = "markdown" }))
 end
 
 return M
