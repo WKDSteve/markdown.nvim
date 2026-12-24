@@ -16,119 +16,124 @@ return function(H)
 
   local LIB_PATH = "lib.nvim.cross.copy_to_clipboard"
 
-  -- lib.nvim present: M.copy forwards its writer's return value verbatim.
-  do
-    local saved = package.loaded[LIB_PATH]
-
-    package.loaded[LIB_PATH] = function(_text) return true end
-    eq(clipboard.copy("hello"), true, "copy: forwards lib.nvim's writer returning true")
-
-    package.loaded[LIB_PATH] = function(_text) return false end
-    eq(clipboard.copy("hello"), false, "copy: forwards lib.nvim's writer returning false")
-
-    package.loaded[LIB_PATH] = saved
-  end
-
-  -- The "*" (selection) register is always set locally, regardless of the
-  -- "+" outcome -- this is documented, unconditional behavior.
-  --
-  -- Asserted by recording the setreg call rather than by reading the register
-  -- back. With no OS clipboard provider -- every headless Linux runner, and
-  -- what the CI log says: "clipboard: No provider" -- setreg("*") is a silent
-  -- no-op and getreg("*") answers "" however correctly M.copy behaved. The
-  -- claim this case makes is that the write still HAPPENS when the "+" write
-  -- reported failure, so that is what it checks, and that holds on a machine
-  -- with a provider and on one without alike.
-  do
-    local saved = package.loaded[LIB_PATH]
-    package.loaded[LIB_PATH] = function(_text) return false end
-
-    local real_setreg = vim.fn.setreg
-    local selection_writes = {}
+  ---Run `fn(regs, touched)` with `+` and `*` in the hands of a stand-in; the real clipboard is never reached.
+  ---@param provider boolean  what `has("clipboard")` says
+  ---@param takes boolean  whether a written register holds the text afterwards
+  ---@param fn fun(regs: table<string, string>, touched: string[])
+  local function with_registers(provider, takes, fn)
+    local real = { has = vim.fn.has, setreg = vim.fn.setreg, getreg = vim.fn.getreg }
+    local regs, touched = {}, {}
     ---@diagnostic disable-next-line: duplicate-set-field
-    vim.fn.setreg = function(reg, value, ...)
-      if reg == "*" then selection_writes[#selection_writes + 1] = value end
-      return real_setreg(reg, value, ...)
+    vim.fn.has = function(what)
+      if what == "clipboard" then return provider and 1 or 0 end
+      return real.has(what)
     end
-
-    clipboard.copy("selection-probe-xyz")
-
-    vim.fn.setreg = real_setreg
-    package.loaded[LIB_PATH] = saved
-
-    eq(
-      selection_writes[1],
-      "selection-probe-xyz",
-      "copy: '*' register set even when '+' write failed"
-    )
-  end
-
-  -- No lib.nvim: falls back to a direct setreg + round-trip verification via
-  -- getreg.
-  --
-  -- The comment that used to sit here claimed "Neovim's registers hold the
-  -- value in memory regardless of a provider, so the round trip succeeds".
-  -- That is not true on a runner with no clipboard provider: setreg("+") is a
-  -- silent no-op, getreg("+") answers "", and M.copy therefore reported false
-  -- -- correctly, since nothing had been copied. The success path this case
-  -- exists to cover was unreachable there, and the spec failed for a property
-  -- of the runner rather than of the code.
-  --
-  -- Back the "+" register with a local so the round trip is real on every
-  -- machine. What is under test is M.copy's own logic -- write, read back,
-  -- report whether they agree -- not whether the host has xclip installed.
-  do
-    local saved = package.loaded[LIB_PATH]
-    package.loaded[LIB_PATH] = nil
-    package.preload[LIB_PATH] = function() error("synthetic: lib.nvim not installed") end
-
-    local plus = ""
-    local real_setreg, real_getreg = vim.fn.setreg, vim.fn.getreg
     ---@diagnostic disable-next-line: duplicate-set-field
     vim.fn.setreg = function(reg, value, ...)
-      if reg == "+" then plus = value end
-      return real_setreg(reg, value, ...)
+      if reg ~= "+" and reg ~= "*" then return real.setreg(reg, value, ...) end
+      touched[#touched + 1] = "set " .. reg
+      if takes then regs[reg] = value end
+      return 0
     end
     ---@diagnostic disable-next-line: duplicate-set-field
     vim.fn.getreg = function(reg, ...)
-      if reg == "+" then return plus end
-      return real_getreg(reg, ...)
+      if reg ~= "+" and reg ~= "*" then return real.getreg(reg, ...) end
+      touched[#touched + 1] = "get " .. reg
+      return regs[reg] or ""
     end
-
-    local ok = clipboard.copy("fallback-probe")
-
-    vim.fn.setreg, vim.fn.getreg = real_setreg, real_getreg
-    package.preload[LIB_PATH] = nil
-    package.loaded[LIB_PATH] = saved
-
-    eq(ok, true, "copy: no-lib.nvim fallback reports success on a real round trip")
-    eq(plus, "fallback-probe", "copy: '+' register actually holds the text")
+    local passed, err = pcall(fn, regs, touched)
+    vim.fn.has, vim.fn.setreg, vim.fn.getreg = real.has, real.setreg, real.getreg
+    if not passed then error(err, 0) end
   end
 
-  -- BUG regression: the fallback must not just trust a non-raising setreg --
-  -- it verifies the round trip. Force getreg to disagree with what was set
-  -- (simulating "setreg silently did nothing", the exact scenario the old
-  -- bare-pcall check could not detect) and confirm copy() now reports false.
-  do
+  ---Run `fn` with `writer` as lib.nvim's clipboard writer, or as if lib.nvim were not there.
+  ---@param writer (fun(text: string): boolean, string?)|nil
+  ---@param fn fun()
+  local function with_lib(writer, fn)
     local saved = package.loaded[LIB_PATH]
-    package.loaded[LIB_PATH] = nil
-    package.preload[LIB_PATH] = function() error("synthetic: lib.nvim not installed") end
-
-    local real_getreg = vim.fn.getreg
-    vim.fn.getreg = function(reg)
-      if reg == "+" then return "" end -- simulate "the write silently did nothing"
-      return real_getreg(reg)
+    local preload = package.preload[LIB_PATH]
+    package.loaded[LIB_PATH] = writer
+    if not writer then
+      package.preload[LIB_PATH] = function() error("synthetic: lib.nvim not installed") end
     end
-
-    local ok = clipboard.copy("will-not-really-land")
-    vim.fn.getreg = real_getreg
-    package.preload[LIB_PATH] = nil
+    local passed, err = pcall(fn)
+    package.preload[LIB_PATH] = preload
     package.loaded[LIB_PATH] = saved
-
-    eq(
-      ok,
-      false,
-      "BUG regression: copy() reports false when the '+' register doesn't actually hold the text"
-    )
+    if not passed then error(err, 0) end
   end
+
+  -- lib.nvim present: M.copy forwards its writer's return value, and the "*"
+  -- (selection) register is set locally whatever became of "+". Asserted by
+  -- recording the setreg call: that the write HAPPENS is the claim.
+  for _, took in ipairs({ true, false }) do
+    with_lib(function(_text) return took end, function()
+      with_registers(true, true, function(regs, touched)
+        local name = "copy, lib.nvim's writer returns " .. tostring(took)
+        eq(clipboard.copy("selection-probe"), took, name .. ": forwarded")
+        eq(regs["*"], "selection-probe", name .. ": '*' is set")
+        eq(table.concat(touched, ", "), "set *", name .. ": and nothing else")
+      end)
+    end)
+  end
+
+  -- Without a clipboard provider "+" and "*" are left alone: every access only
+  -- prints "clipboard: No provider". A program lib.nvim falls back on may still
+  -- have taken the text. The newer lib.nvim names a reason as a second value.
+  with_registers(false, false, function(_, touched)
+    with_lib(
+      function(_text) return true end,
+      function() eq(clipboard.copy("text"), true, "no provider: a program of lib.nvim took it") end
+    )
+    with_lib(
+      function(_text) return false, "no clipboard provider" end,
+      function() eq(clipboard.copy("text"), false, "no provider: nobody took it") end
+    )
+    with_lib(
+      nil,
+      function() eq(clipboard.copy("text"), false, "no provider, no lib.nvim: nobody took it") end
+    )
+    eq(table.concat(touched, ", "), "", "no provider: the clipboard registers are left alone")
+  end)
+
+  -- The same with Neovim's own registers and its own message. `loaded_clipboard_provider` other than 2 is
+  -- Neovim's "no provider", so nothing here can reach a clipboard.
+  with_lib(function(_text) return false end, function()
+    local loaded = vim.g.loaded_clipboard_provider
+    vim.g.loaded_clipboard_provider = 1
+    vim.cmd("messages clear")
+    clipboard.copy("text")
+    local said = vim.fn.execute("messages")
+    vim.g.loaded_clipboard_provider = loaded
+    eq(said:find("No provider", 1, true), nil, "no provider: no line about it")
+  end)
+
+  -- No lib.nvim: falls back to a direct setreg + round-trip verification via
+  -- getreg. What is under test is M.copy's own logic -- write, read back,
+  -- report whether they agree -- not whether the host has xclip installed.
+  with_lib(nil, function()
+    with_registers(true, true, function(regs)
+      eq(
+        clipboard.copy("fallback-probe"),
+        true,
+        "copy: no-lib.nvim fallback reports success on a real round trip"
+      )
+      eq(regs["+"], "fallback-probe", "copy: '+' register actually holds the text")
+      eq(regs["*"], "fallback-probe", "copy: and so does '*'")
+    end)
+
+    -- BUG regression: the fallback must not just trust a non-raising setreg --
+    -- it verifies the round trip ("setreg silently did nothing", the exact
+    -- scenario the old bare-pcall check could not detect).
+    with_registers(
+      true,
+      false,
+      function()
+        eq(
+          clipboard.copy("will-not-really-land"),
+          false,
+          "BUG regression: copy() reports false when the '+' register doesn't actually hold the text"
+        )
+      end
+    )
+  end)
 end
