@@ -88,6 +88,7 @@ question each page answers.
 - [Width-limited table wrapping](docs/table-wrap.md) — `:Markdown table format max=40`, the `:MDTable*` family, display-only truncation with a full-text popup (`:Markdown table truncate`), and a virtual grid that fits the window and re-lays out on resize (`:Markdown table render`).
 - [Menu integration](docs/menu.md) — the context-aware context-menu entries it ships.
 - [Architecture](docs/architecture.md) — source tree layout and module responsibilities.
+- [Glossary](docs/GLOSSARY.md) — the terms this repository uses.
 - [Workflow](docs/WORKFLOW.md) — how the features combine while actually writing a document, rather than what each one does.
 - [Health check](docs/health.md) — what `:checkhealth markdown` reports.
 - [Contributing](docs/CONTRIBUTING.md) — ground rules, project layout, and how to add a handler or a command.
