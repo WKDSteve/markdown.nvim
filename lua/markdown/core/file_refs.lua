@@ -416,11 +416,12 @@ end
 function M.retarget(ref, new_abs_path)
   local out
   if ref.is_absolute then
-    out = path.normalize(new_abs_path)
+    out = path.literal(new_abs_path)
   else
     local base = ref.base_dir or vim.fn.getcwd()
     out = path.relative_to(base, new_abs_path)
     if ref.had_dot_prefix and not out:match("^%.%.?/") and out ~= "." then out = "./" .. out end
+    if out:match("^~") then out = "./" .. out end -- a bare `~x.md` is read as a home folder
   end
   local old = ref.target:sub(1, #ref.target - #(ref.fragment or ""))
   -- escaped before, or a blank that `[t](old.md)` cannot hold without angle brackets: escape. Letters like `Ü` are
