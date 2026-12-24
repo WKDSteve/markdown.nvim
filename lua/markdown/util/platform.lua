@@ -17,9 +17,10 @@
 ---   * every attempt is kept in a small log (`M.log()`, shown by `:checkhealth markdown`).
 ---
 --- Windows: `rundll32 url.dll,FileProtocolHandler` first (ShellExecute in-process: `?`, `&`, `%xx`
---- and long URLs arrive intact, exit code reliable), then `powershell Start-Process` (the same
---- ShellExecute, target in an environment variable), then `vim.ui.open` with
---- rundll32 as its command (its default `cmd.exe /c start` reads the target as command text). NOT `explorer.exe`: it is a folder browser, not an opener. Given a URL with `?`, `&` or a
+--- and long URLs arrive intact, exit code reliable; a path goes through `lib.nvim.cross.open_default`),
+--- then `powershell Start-Process` (the same ShellExecute, target in an environment variable), then
+--- `vim.ui.open` with rundll32 as its command (its default `cmd.exe /c start` reads the target as command
+--- text). NOT `explorer.exe`: it is a folder browser, not an opener. Given a URL with `?`, `&` or a
 --- `%xx` escape it takes the argument for a path pattern, drops it and opens the Documents folder
 --- instead -- in a window nobody sees, because children are started hidden -- while exiting 1
 --- exactly as on success (measured 2026-10-14 against Chrome: `https://x/plain` opens,
@@ -192,17 +193,30 @@ local lib_opener = {
   end,
 }
 
+---The first opener of Windows. An URL goes to rundll32 and its exit code is watched. A path goes through lib.nvim's
+---`open_default`, which knows the program this machine opens paths with; that one's exit code says nothing (explorer.exe
+---ends with 1 on success), so it is not watched. Without lib.nvim, or when it starts nothing, a path goes to rundll32 too.
+---@type Mkdn.Opener
+local windows_opener = {
+  name = "rundll32",
+  trust_exit = true,
+  run = function(target, on_exit)
+    local t = windows_target(target)
+    if not target:match("^%a[%w+.-]+:") then
+      local ok_lib, open_default = pcall(require, "lib.nvim.cross.open_default")
+      if ok_lib and open_default(t, { literal = true }) then return true end
+    end
+    return M._spawn({ "rundll32.exe", "url.dll,FileProtocolHandler", t }, on_exit)
+  end,
+}
+
 ---The openers of this OS in the order they are tried.
 ---@return Mkdn.Opener[]
 function M._chain()
   local os = M.os()
   if os == "windows" then
     return {
-      argv_opener(
-        "rundll32",
-        function(t) return { "rundll32.exe", "url.dll,FileProtocolHandler", windows_target(t) } end,
-        true
-      ),
+      windows_opener,
       -- the script is a constant: the target is read from the environment, as a value
       argv_opener(
         "powershell Start-Process",

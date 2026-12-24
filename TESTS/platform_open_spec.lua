@@ -77,6 +77,27 @@ return function(H)
   end
   reset("windows")
 
+  -- a path goes through lib.nvim, which knows the program of this machine; an URL does not
+  local real_default = package.loaded["lib.nvim.cross.open_default"]
+  local by_lib, lib_answer = {}, true
+  package.loaded["lib.nvim.cross.open_default"] = function(target)
+    by_lib[#by_lib + 1] = target
+    return lib_answer
+  end
+  ok(platform.open("C:/tmp/some file.html"), "a path is opened through lib.nvim")
+  eq(#by_lib, 1, "once")
+  eq(
+    by_lib[1],
+    (vim.fn.fnamemodify("C:/tmp/some file.html", ":p"):gsub("/", "\\")),
+    "absolute, with backslashes"
+  )
+  eq(#spawned, 0, "and by nothing else")
+  platform.open(URL)
+  eq(#by_lib, 1, "an URL does not go through it")
+  eq(spawned[1].argv[1], "rundll32.exe", "but to rundll32")
+  reset("windows")
+  lib_answer = false -- lib.nvim starts nothing: rundll32 gets the path
+
   -- a path: absolute and backslashed, as ShellExecute wants it
   local path_open = platform.open("C:/tmp/some file.html")
   ok(path_open, "a path is opened")
@@ -85,6 +106,7 @@ return function(H)
   local want = (vim.fn.fnamemodify("C:/tmp/some file.html", ":p"):gsub("/", "\\"))
   eq(spawned[#spawned].argv[3], want, "absolute, with backslashes")
   ok(not spawned[#spawned].argv[3]:find("/", 1, true), "no forward slash is left")
+  package.loaded["lib.nvim.cross.open_default"] = real_default
 
   -- the target is never part of the PowerShell script, whatever is in it
   for _, target in ipairs({
