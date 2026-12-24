@@ -358,4 +358,19 @@ function M.relative_to(base_dir, target_path)
   return #parts > 0 and table.concat(parts, "/") or "."
 end
 
+--- The loaded buffer of a file. Not `bufnr(path)`: that takes its argument for a pattern, and answers `a.md.bak` for an
+--- `a.md` that is not open.
+---@param p string
+---@return integer|nil bufnr
+function M.loaded_buffer(p)
+  local wanted = M.key(vim.fn.fnamemodify(p, ":p"))
+  for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_loaded(bufnr) and vim.bo[bufnr].buftype == "" then
+      local name = vim.api.nvim_buf_get_name(bufnr)
+      if name ~= "" and M.key(name) == wanted then return bufnr end
+    end
+  end
+  return nil
+end
+
 return M
