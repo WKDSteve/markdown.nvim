@@ -18,8 +18,8 @@
 ---
 --- Windows: `rundll32 url.dll,FileProtocolHandler` first (ShellExecute in-process: `?`, `&`, `%xx`
 --- and long URLs arrive intact, exit code reliable), then `powershell Start-Process` (the same
---- ShellExecute, target in an environment variable), then `vim.ui.open` (`cmd.exe /c start ""`, which cuts a bare
---- `&`). NOT `explorer.exe`: it is a folder browser, not an opener. Given a URL with `?`, `&` or a
+--- ShellExecute, target in an environment variable), then `vim.ui.open` with
+--- rundll32 as its command (its default `cmd.exe /c start` reads the target as command text). NOT `explorer.exe`: it is a folder browser, not an opener. Given a URL with `?`, `&` or a
 --- `%xx` escape it takes the argument for a path pattern, drops it and opens the Documents folder
 --- instead -- in a window nobody sees, because children are started hidden -- while exiting 1
 --- exactly as on success (measured 2026-10-14 against Chrome: `https://x/plain` opens,
@@ -164,7 +164,15 @@ local ui_opener = {
   trust_exit = false,
   run = function(target)
     if not (vim.ui and type(vim.ui.open) == "function") then return false, "vim.ui.open missing" end
-    local ok, obj, err = pcall(vim.ui.open, literal_target(target))
+    local opts
+    if M.os() == "windows" then
+      -- not its default there, `cmd.exe /c start`: that reads the target as command text
+      opts = { cmd = { "rundll32.exe", "url.dll,FileProtocolHandler" } }
+      target = windows_target(target)
+    else
+      target = literal_target(target)
+    end
+    local ok, obj, err = pcall(vim.ui.open, target, opts)
     if not ok then return false, tostring(obj) end
     if err ~= nil or obj == nil then return false, tostring(err) end
     return true
