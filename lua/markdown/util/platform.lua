@@ -17,9 +17,9 @@
 ---   * every attempt is kept in a small log (`M.log()`, shown by `:checkhealth markdown`).
 ---
 --- Windows: `rundll32 url.dll,FileProtocolHandler` first (ShellExecute in-process: `?`, `&`, `%xx`
---- and long URLs arrive intact, exit code reliable; a path goes through `lib.nvim.cross.open_default`),
---- then `powershell Start-Process` (the same ShellExecute, URL single-quoted), then `vim.ui.open` (`cmd.exe /c start ""`, which cuts a bare
---- `&`). NOT `explorer.exe`: it is a folder browser, not an opener. Given a URL with `?`, `&` or a
+--- and long URLs arrive intact, exit code reliable; a path goes through
+--- `lib.nvim.cross.open_default`), then `powershell Start-Process` (the same ShellExecute, target in an environment variable), then `vim.ui.open` with
+--- rundll32 as its command (its default `cmd.exe /c start` reads the target as command text). NOT `explorer.exe`: it is a folder browser, not an opener. Given a URL with `?`, `&` or a
 --- `%xx` escape it takes the argument for a path pattern, drops it and opens the Documents folder
 --- instead -- in a window nobody sees, because children are started hidden -- while exiting 1
 --- exactly as on success (measured 2026-10-14 against Chrome: `https://x/plain` opens,
@@ -103,12 +103,13 @@ function M.log() return vim.deepcopy(log) end
 ---Replaceable in tests.
 ---@param argv string[]
 ---@param on_exit? fun(code: integer)
+---@param env? table<string, string>  added to the environment of the child
 ---@return boolean ok, string|nil err
-function M._spawn(argv, on_exit)
+function M._spawn(argv, on_exit, env)
   local ok, err = pcall(
     vim.system,
     argv,
-    { detach = true, stdout = false, stderr = false },
+    { detach = true, stdout = false, stderr = false, env = env },
     function(res)
       if on_exit then vim.schedule(function() on_exit(res.code) end) end
     end
@@ -137,12 +138,13 @@ end
 ---@param name string
 ---@param argv fun(target: string): string[]
 ---@param trust_exit boolean
+---@param env? fun(target: string): table<string, string>
 ---@return Mkdn.Opener
-local function argv_opener(name, argv, trust_exit)
+local function argv_opener(name, argv, trust_exit, env)
   return {
     name = name,
     trust_exit = trust_exit,
-    run = function(target, on_exit) return M._spawn(argv(target), on_exit) end,
+    run = function(target, on_exit) return M._spawn(argv(target), on_exit, env and env(target)) end,
   }
 end
 
@@ -162,7 +164,15 @@ local ui_opener = {
   trust_exit = false,
   run = function(target)
     if not (vim.ui and type(vim.ui.open) == "function") then return false, "vim.ui.open missing" end
-    local ok, obj, err = pcall(vim.ui.open, literal_target(target))
+    local opts
+    if M.os() == "windows" then
+      -- not its default there, `cmd.exe /c start`: that reads the target as command text
+      opts = { cmd = { "rundll32.exe", "url.dll,FileProtocolHandler" } }
+      target = windows_target(target)
+    else
+      target = literal_target(target)
+    end
+    local ok, obj, err = pcall(vim.ui.open, target, opts)
     if not ok then return false, tostring(obj) end
     if err ~= nil or obj == nil then return false, tostring(err) end
     return true
@@ -206,17 +216,21 @@ function M._chain()
   if os == "windows" then
     return {
       windows_opener,
-      -- the URL single-quoted: `&` and `$` are literal inside PowerShell single quotes
-      argv_opener("powershell Start-Process", function(t)
-        local quoted = "'" .. windows_target(t):gsub("'", "''") .. "'"
-        return {
-          "powershell.exe",
-          "-NoProfile",
-          "-NonInteractive",
-          "-Command",
-          "Start-Process -FilePath " .. quoted,
-        }
-      end, true),
+      -- the script is a constant: the target is read from the environment, as a value
+      argv_opener(
+        "powershell Start-Process",
+        function()
+          return {
+            "powershell.exe",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "Start-Process -FilePath $env:MARKDOWN_NVIM_OPEN_TARGET",
+          }
+        end,
+        true,
+        function(t) return { MARKDOWN_NVIM_OPEN_TARGET = windows_target(t) } end
+      ),
       ui_opener,
     }
   end

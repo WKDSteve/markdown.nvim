@@ -12,20 +12,21 @@ return function(H)
   local warned = {}
   vim.notify = function(msg) warned[#warned + 1] = msg end
 
-  ---@type { argv: string[], on_exit: fun(code: integer)|nil }[]
+  ---@type { argv: string[], on_exit: fun(code: integer)|nil, env: table<string, string>|nil }[]
   local spawned
-  local ui_calls
+  local ui_calls, ui_opts
 
   local function reset(target_os)
     platform._reset()
     spawned, ui_calls, warned = {}, {}, {}
     platform.os = function() return target_os end
-    platform._spawn = function(argv, on_exit)
-      spawned[#spawned + 1] = { argv = argv, on_exit = on_exit }
+    platform._spawn = function(argv, on_exit, env)
+      spawned[#spawned + 1] = { argv = argv, on_exit = on_exit, env = env }
       return true
     end
-    vim.ui.open = function(t)
+    vim.ui.open = function(t, o)
       ui_calls[#ui_calls + 1] = t
+      ui_opts = o
       return {}, nil
     end
   end
@@ -51,13 +52,13 @@ return function(H)
   -- the same target again within RETRY_MS: the next opener
   platform.open(URL)
   eq(spawned[2].argv[1], "powershell.exe", "asking again rotates to powershell Start-Process")
-  eq(
-    spawned[2].argv[#spawned[2].argv],
-    "Start-Process -FilePath '" .. URL .. "'",
-    "with the URL single-quoted (& and $ are literal there)"
-  )
+  local SCRIPT = "Start-Process -FilePath $env:MARKDOWN_NVIM_OPEN_TARGET"
+  eq(spawned[2].argv[#spawned[2].argv], SCRIPT, "with a constant script")
+  eq((spawned[2].env or {}).MARKDOWN_NVIM_OPEN_TARGET, URL, "and the URL as a value")
   platform.open(URL)
   eq(#ui_calls, 1, "and once more to vim.ui.open")
+  eq(ui_calls[1], URL, "with the URL untouched")
+  eq(ui_opts and ui_opts.cmd and ui_opts.cmd[1], "rundll32.exe", "and not through cmd.exe")
   platform.open(URL)
   eq(spawned[3].argv[1], "rundll32.exe", "then around to the first one again")
 
@@ -107,15 +108,31 @@ return function(H)
   ok(not spawned[#spawned].argv[3]:find("/", 1, true), "no forward slash is left")
   package.loaded["lib.nvim.cross.open_default"] = real_default
 
-  -- a single quote in a target is doubled for PowerShell
-  reset("windows")
-  platform.open("https://example.com/it's")
-  platform.open("https://example.com/it's")
-  eq(
-    spawned[2].argv[#spawned[2].argv],
-    "Start-Process -FilePath 'https://example.com/it''s'",
-    "a ' inside the URL is doubled"
-  )
+  -- the target is never part of the PowerShell script, whatever is in it
+  for _, target in ipairs({
+    "https://example.com/it's",
+    "https://example.com/it\u{2018}s\u{2019}\u{201A}\u{201B}",
+    "https://example.com/ü?a=1&b=%20$x`(y);z#frag",
+  }) do
+    reset("windows")
+    platform.open(target)
+    platform.open(target)
+    eq(spawned[2].argv[#spawned[2].argv], SCRIPT, "the script is constant for " .. target)
+    eq((spawned[2].env or {}).MARKDOWN_NVIM_OPEN_TARGET, target, "the value is unchanged")
+    eq(spawned[1].argv[3], target, "rundll32 gets it unchanged, too")
+  end
+
+  -- the variable reaches the child, next to the environment it has anyway
+  local real_system, options = vim.system, nil
+  ---@diagnostic disable-next-line: duplicate-set-field
+  vim.system = function(_, o)
+    options = o
+    return {}
+  end
+  real_spawn({ "x" }, nil, { A = "b" })
+  vim.system = real_system
+  eq(options.env and options.env.A, "b", "_spawn hands the variable over")
+  eq(options.clear_env, nil, "and keeps the rest of the environment")
 
   -- another target starts at the first opener again
   reset("windows")

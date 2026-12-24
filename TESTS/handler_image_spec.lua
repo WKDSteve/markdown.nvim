@@ -50,7 +50,7 @@ return function(H)
     -- point of the case, not a second definition of it.
     ---@diagnostic disable-next-line: duplicate-set-field
     vim.ui.open = function(p)
-      opened = p
+      opened = p:gsub("\\", "/") -- Windows gets backslashes
       return true, nil
     end
     local ok, err = pcall(fn)
