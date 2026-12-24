@@ -10,7 +10,8 @@ return function(H)
   local picker = require("markdown.util.picker")
   local table_list = require("markdown.commands.table_list")
 
-  local NAME, ROOT, MARK = "MDLIT_EDIT", "MDLIT_EDIT_ROOT", "let g:mdlit_edit = 1"
+  -- MARK sets a global variable; without `g:`, as Windows takes no `:` in a name
+  local NAME, ROOT, MARK = "MDLIT_EDIT", "MDLIT_EDIT_ROOT", "let mdlit_edit = 1"
   local names = { "a b", "$" .. NAME, "+" .. MARK, "50%", "a#b", "a'b" }
   if vim.fn.has("win32") == 0 then
     -- the last one: `:edit` reads "`=" in its argument as the start of an expression, escaped or not
