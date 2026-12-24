@@ -172,7 +172,7 @@ local function open_file_in_current_window(p)
     if is_pdf(p) then return file.open_pdf(p) end
     return file.system_open(p)
   end
-  require("markdown.util.edit")(p)
+  require("lib.nvim.buffer.open_literal")(p)
   return true
 end
 
