@@ -85,11 +85,13 @@ end
 ---@field is_absolute    boolean  Whether the raw target was already absolute.
 ---@field had_dot_prefix boolean  Whether the raw target started with `./` or `.\`.
 
---- True when any path segment of `p` is in the default ignore set
---- (`.git`, `node_modules`, `dist`, …).
+--- True when any path segment of `p` below `root` is in the default ignore set
+--- (`.git`, `node_modules`, `dist`, …). A project that itself lives in `~/build` is not ignored.
 ---@param p string
+---@param root string
 ---@return boolean
-local function is_ignored(p)
+local function is_ignored(p, root)
+  if vim.startswith(p, root) then p = p:sub(#root + 1) end
   local ignored = ignore.as_set()
   for seg in p:gmatch("[^/\\]+") do
     if ignored[seg] then return true end
@@ -116,7 +118,7 @@ local function rg_cmd(root, needle)
     "--files-with-matches",
     "--fixed-strings",
     "--color=never",
-    "-g",
+    "--iglob",
     "*.md",
     "-g",
     "!.git/*",
@@ -143,7 +145,8 @@ end
 ---@return boolean determined  false when rg errored and `files` cannot be trusted
 local function rg_files(result)
   local files = {}
-  local determined = result.code ~= nil and result.code <= 1
+  -- a killed rg reports code 0 and a signal
+  local determined = result.code ~= nil and result.code <= 1 and (result.signal or 0) == 0
   if determined then
     for line in (result.stdout or ""):gmatch("[^\r\n]+") do
       files[#files + 1] = line
@@ -179,8 +182,7 @@ local function glob_files(root) return collect.files_with_ext(globbable(root), {
 ---@return string
 local function comparable(target_path) return globbable(target_path) end
 
---- Scan a candidate file list for links resolving to `wanted` (a normalized,
---- lower-cased absolute path). Reads each file fully so fenced code blocks are
+--- Scan a candidate file list for links resolving to `wanted` (a `path.key`). Reads each file fully so fenced code blocks are
 --- skipped (link_scan.from_lines is fence-aware) — the same correctness the
 --- non-prefiltered version had.
 ---
@@ -195,20 +197,21 @@ local function comparable(target_path) return globbable(target_path) end
 --- errored rg run, just at the per-file read instead of the whole search.
 ---@param files string[]
 ---@param wanted string
+---@param root string
 ---@return MarkdownFileRef[]
 ---@return boolean determined  false when a candidate file could not be read
-local function scan(files, wanted)
+local function scan(files, wanted, root)
   local out = {}
   local determined = true
   for _, file in ipairs(files) do
-    if not is_ignored(file) then
+    if not is_ignored(file, root) then
       local ok, lines = pcall(vim.fn.readfile, file)
       if ok and lines then
         local file_dir = vim.fn.fnamemodify(file, ":h")
         for _, lk in ipairs(link_scan.from_lines(lines)) do
           if lk.kind == "mdlink" and lk.target and not lk.target:match("^#") then
             local resolved, base_used, is_abs = path.resolve_traced(lk.target, file_dir)
-            if resolved and path.normalize(resolved):lower() == wanted then
+            if resolved and path.key(resolved) == wanted then
               out[#out + 1] = {
                 file = file,
                 line = lk.lnum,
@@ -246,7 +249,7 @@ function M.find_references(target_path, opts)
   -- candidates and `wanted` in a single spelling. Fixing only `wanted` moves
   -- the mismatch from the glob path to the rg path instead of removing it.
   local root = comparable(opts.root or vim.fn.getcwd())
-  local wanted = path.normalize(comparable(target_path)):lower()
+  local wanted = path.key(comparable(target_path))
   local needle = needle_for(target_path)
 
   local files
@@ -260,7 +263,7 @@ function M.find_references(target_path, opts)
     files = glob_files(root)
   end
 
-  return scan(files, wanted)
+  return scan(files, wanted, root)
 end
 
 --- Async variant: identical result to `find_references`, but the (potentially
@@ -286,7 +289,7 @@ function M.find_references_async(target_path, opts, callback)
   -- candidates and `wanted` in a single spelling. Fixing only `wanted` moves
   -- the mismatch from the glob path to the rg path instead of removing it.
   local root = comparable(opts.root or vim.fn.getcwd())
-  local wanted = path.normalize(comparable(target_path)):lower()
+  local wanted = path.key(comparable(target_path))
   local needle = needle_for(target_path)
 
   if needle and rg_available() then
@@ -297,11 +300,11 @@ function M.find_references_async(target_path, opts, callback)
       -- the "rg not installed" branch below.
       vim.schedule(function()
         if not determined then files = glob_files(root) end
-        callback(scan(files, wanted))
+        callback(scan(files, wanted, root))
       end)
     end)
   else
-    vim.schedule(function() callback(scan(glob_files(root), wanted)) end)
+    vim.schedule(function() callback(scan(glob_files(root), wanted, root)) end)
   end
 end
 
