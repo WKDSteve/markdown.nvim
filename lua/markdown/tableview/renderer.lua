@@ -833,6 +833,24 @@ local function range_unchanged(current, raw_lines)
   return true
 end
 
+--- After table `ti` was written as `lines`: note what the source holds now, and move the tables below it. Without this
+--- a second `:w` compared with the text from before the first one and refused.
+---@param ti integer
+---@param lines string[]
+local function mark_written(ti, lines)
+  local mt = state.tables[ti]
+  local grown = #lines - (mt.end_line - mt.start_line + 1)
+  for i, other in ipairs(state.tables) do
+    local same = i ~= ti and other.bufnr == mt.bufnr and other.source == mt.source
+    if same and other.start_line > mt.end_line then
+      other.start_line = other.start_line + grown
+      other.end_line = other.end_line + grown
+    end
+  end
+  mt.end_line = mt.end_line + grown
+  mt.raw_lines = vim.deepcopy(lines)
+end
+
 function M.write_back()
   if not state.tables then return end
 
@@ -856,6 +874,7 @@ function M.write_back()
       local current = api.nvim_buf_get_lines(mt.bufnr, mt.start_line - 1, mt.end_line, false)
       if range_unchanged(current, mt.raw_lines) then
         api.nvim_buf_set_lines(mt.bufnr, mt.start_line - 1, mt.end_line, false, lines)
+        mark_written(ti, lines)
         wrote_buf = wrote_buf + 1
       else
         stale = stale + 1
@@ -881,6 +900,7 @@ function M.write_back()
           -- write must be too, or one bad file aborts every remaining table.
           local ok_write = pcall(vim.fn.writefile, new_content, mt.source)
           if ok_write then
+            mark_written(ti, lines)
             wrote_file = wrote_file + 1
           else
             skipped = skipped + 1
