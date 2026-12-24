@@ -64,15 +64,23 @@ function M.wrap_normal()
   local row, col = pos[1], pos[2] -- row 1-based, col 0-based
   local line = api.nvim_get_current_line()
 
-  local function is_word(c) return c:match("[%w_./:\\-]") ~= nil end
+  -- by character, not by byte: an umlaut is a letter like any other
+  local function is_word(c)
+    if #c > 1 then return vim.fn.charclass(c) >= 2 end
+    return c:match("[%w_./:\\-]") ~= nil
+  end
 
   local s, e = col, col
-  while s > 0 and is_word(line:sub(s, s)) do
-    s = s - 1
+  while s > 0 do
+    local from = s + vim.str_utf_start(line, s)
+    if not is_word(line:sub(from, s)) then break end
+    s = from - 1
   end
   s = s + 1
-  while e < #line and is_word(line:sub(e + 1, e + 1)) do
-    e = e + 1
+  while e < #line do
+    local to = e + 1 + vim.str_utf_end(line, e + 1)
+    if not is_word(line:sub(e + 1, to)) then break end
+    e = to
   end
 
   local word = line:sub(s, e)
