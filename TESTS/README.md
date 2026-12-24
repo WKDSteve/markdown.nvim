@@ -35,6 +35,7 @@ expects to exist.
 | `headings_spec.lua`  | Heading level shift + nav (up/down, H6 clamp, H1 reach, column preservation, non-markdown no-op). |
 | `handler_spec.lua`   | Cursor-action handler: silent mode suppresses the "no target" notification for mouse invocation. |
 | `handler_url_spec.lua` | `handler.url`: markdown-link / bare-URL / HTML-href / near-cursor-buffer-scan extraction, trailing-punctuation stripping, and `M.open`'s `platform.open` wiring (success and failure). |
+| `ask_program_spec.lua` | A link to a program: the question with the full path before the system runs it, no question for other files, web addresses and scripts that open in the editor, a refusal without a user interface. |
 | `path_names_spec.lua` | Names and folders that are ordinary on Linux: `a#b.md`, `$HOME.md`, names with spaces, two names differing in case only, a project below `build/`, a linked folder, a killed rg. |
 | `anchor_jump_spec.lua` | Anchor jump: successful jump notifies nothing, "no anchor under cursor" vs. "anchor resolves to no heading" are distinct info notifications (regression for the pcall-ok-flag-vs-result mixup), duplicate-slug disambiguation (`#note`/`#note-1`/`#note-2`), and the TOC-list-entry double-click end-to-end via the handler. |
 | `tableview_spec.lua` | Floating TableView preview closes via `q`/`<Esc>`.              |

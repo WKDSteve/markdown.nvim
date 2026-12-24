@@ -81,12 +81,15 @@ local function resolve_target_to_path(target)
   return path.resolve(target)
 end
 
+---@return boolean|nil ok  nil while the user is asked whether the program may start
 local function open_with_system_viewer(file_path)
-  local ok, err = platform.open(file_path)
-  if not ok and M.config.notify_on_error then
-    notify.error("Failed to spawn viewer for: " .. tostring(err or file_path))
-  end
-  return ok
+  return require("markdown.util.ask_program").before(file_path, function()
+    local ok, err = platform.open(file_path)
+    if not ok and M.config.notify_on_error then
+      notify.error("Failed to spawn viewer for: " .. tostring(err or file_path))
+    end
+    return ok
+  end)
 end
 
 --- Render `path` inside Neovim, falling back to the system viewer if the
@@ -101,7 +104,7 @@ local function open_with_preview(file_path)
   if M.config.notify_on_error then
     notify.warn("In-Neovim preview failed (" .. tostring(err) .. "), using system viewer")
   end
-  return open_with_system_viewer(file_path)
+  return open_with_system_viewer(file_path) ~= false
 end
 
 --- Open a resolved image. Mirrors `handler/file.lua`'s PDF path: if an
@@ -113,13 +116,13 @@ end
 function M.open_image(file_path)
   -- A URL has no local file for a provider to read, so it always goes to the
   -- system handler (the browser), regardless of `preview`.
-  if is_url(file_path) then return open_with_system_viewer(file_path) end
+  if is_url(file_path) then return open_with_system_viewer(file_path) ~= false end
 
   local mode = M.config.preview or "ask"
-  if mode == "system" then return open_with_system_viewer(file_path) end
+  if mode == "system" then return open_with_system_viewer(file_path) ~= false end
 
   if not require("lib.nvim.image_preview").available() then
-    return open_with_system_viewer(file_path)
+    return open_with_system_viewer(file_path) ~= false
   end
 
   if mode == "preview" then return open_with_preview(file_path) end

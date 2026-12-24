@@ -46,7 +46,9 @@ in-buffer, images open (system viewer or in-Neovim preview), URLs open in
 the browser, local files open via the system app (media/binary) or `:edit`
 (text-like), and a `.pdf` link gets its own choice — system app vs.
 pdfport.nvim, when installed (see
-[INTEGRATIONS.md](INTEGRATIONS.md#pdfportnvim)).
+[INTEGRATIONS.md](INTEGRATIONS.md#pdfportnvim)). A linked file the system would
+run instead of showing it is asked about first: the question shows the full path
+and starts on "No".
 
 On a line with several links the one under the cursor opens (with the
 cursor elsewhere: the only link, or a picker). A parenthesis in prose is no

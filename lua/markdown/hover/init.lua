@@ -212,7 +212,10 @@ function M.escalate()
     require("markdown.handler.file").system_open(target.path)
     return true
   elseif target.type == "directory" then
-    require("markdown.util.platform").open(target.path)
+    require("markdown.util.ask_program").before(
+      target.path,
+      function() return require("markdown.util.platform").open(target.path) end
+    )
     return true
   elseif target.type == "url" then
     require("markdown.util.platform").open(target.url or target.raw)
