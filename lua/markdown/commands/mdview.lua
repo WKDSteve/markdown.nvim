@@ -24,22 +24,25 @@ function M.run(argv)
     return
   end
 
-  local path = argv[1]
+  -- expand_path, not vim.fn.expand (SEC-34): `path` is a user-typed
+  -- command argument, not a Vim cmdline special. The name of the buffer is
+  -- a real one and stays as it is.
+  local path = expand_path(argv[1])
   if not path or path == "" then path = vim.api.nvim_buf_get_name(0) end
-  if not path or path == "" then
+  if path == "" then
     notify.warn("mdview: current buffer has no file path to open")
     return
   end
 
-  -- the path goes into a command line, which ends at a line break
+  -- a name with a line break is reported, not handed over
   if path:find("[\r\n]") then
     notify.warn("mdview: a file name with a line break cannot be passed on")
     return
   end
 
-  -- expand_path, not vim.fn.expand (SEC-34): `path` is a user-typed
-  -- command argument, not a Vim cmdline special.
-  vim.cmd("MDView start " .. vim.fn.fnameescape(expand_path(path)))
+  -- Table form: the path reaches `:MDView` as one word. Its `<f-args>` keeps the
+  -- backslash `fnameescape` puts before a `$`, `%` or `#`.
+  vim.cmd({ cmd = "MDView", args = { "start", path } })
 
   -- This starts (or reuses) the same mdview.nvim session `:Markdown preview`
   -- drives, so keep its "active" flag in sync — otherwise a later
