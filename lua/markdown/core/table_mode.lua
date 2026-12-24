@@ -359,7 +359,11 @@ function M.tableize(bufnr, line1, line2, delim)
   local function render(cells)
     local parts = {}
     for i = 1, cols do
-      parts[i] = cells[i] or ""
+      -- a pipe in the text is not a new column; one already escaped is left alone
+      parts[i] = (cells[i] or ""):gsub(
+        "(\\*)|",
+        function(bs) return #bs % 2 == 1 and (bs .. "|") or (bs .. "\\|") end
+      )
     end
     return "| " .. table.concat(parts, " | ") .. " |"
   end
