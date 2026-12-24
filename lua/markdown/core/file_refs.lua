@@ -1,8 +1,8 @@
 ---@module 'markdown.core.file_refs'
 ---@brief Find markdown files that link to a given filesystem path.
 ---@description
---- Project-wide reference search: finds `*.md` files whose inline links
---- (`link_scan`) resolve (`util.path.resolve_traced`) to a given path. Used by
+--- Project-wide reference search: finds `*.md` files whose links
+--- (`link_scan.references`: inline, HTML, `[ref]: target`) resolve (`util.path.resolve_traced`) to a given path. Used by
 --- third-party integrations (e.g. a file manager's delete/rename flow) to warn
 --- before a linked-to file disappears, or to rewrite links after it moves.
 ---
@@ -13,10 +13,10 @@
 --- one.
 ---
 --- Performance: instead of reading every `*.md` file under the root, a ripgrep
---- prefilter (`rg --files-with-matches --fixed-strings <basename>`) narrows the
---- set to files that even mention the target's basename — a link to the file
---- must contain its basename verbatim — so only those handful of files are
---- read and parsed. A pure-Lua `globpath` path is kept as a fallback when
+--- prefilter (`rg --files-with-matches`) narrows the set to files that even
+--- mention the target's basename, or hold an escape (`%20`) that may spell it,
+--- so only those handful of files are read and parsed. What git ignores and
+--- hidden folders are searched too: a private note's link breaks like any other. A pure-Lua `globpath` path is kept as a fallback when
 --- ripgrep isn't installed. Both sync and async entry points share the same
 --- candidate → scan pipeline.
 ---
@@ -79,8 +79,10 @@ end
 ---@class MarkdownFileRef
 ---@field file           string   Absolute path of the markdown file containing the link.
 ---@field line           integer  1-indexed line number.
----@field target         string   Raw link target as written (e.g. `./old.md`).
----@field display        string   Full `[text](target)` as it appears in the file.
+---@field target         string   Raw link target as written (e.g. `./old.md#part`).
+---@field kind           string   `Mkdn.Link` kind: `mdlink`, `html_link` or `html_media`.
+---@field fragment       string|nil  The `#part` of the target, with the `#`.
+---@field display        string   The link as `link_scan` shows it, e.g. `[text](target)`.
 ---@field base_dir       string|nil  Dir a relative target resolved against (for `retarget`); nil if absolute.
 ---@field is_absolute    boolean  Whether the raw target was already absolute.
 ---@field had_dot_prefix boolean  Whether the raw target started with `./` or `.\`.
@@ -99,13 +101,17 @@ local function is_ignored(p, root)
   return false
 end
 
---- Basename used as the ripgrep prefilter needle. A link to `target_path` must
---- contain its final path component verbatim (works for files and directories).
+--- The ripgrep prefilter pattern: the final path component of `target_path` (works for files and directories), or
+--- an escape that may stand for a part of it. Too many candidates cost a read each, one too few is a wrong count.
 ---@param target_path string
 ---@return string|nil
 local function needle_for(target_path)
   local base = vim.fn.fnamemodify(target_path, ":t")
-  return (base ~= "") and base or nil
+  if base == "" then return nil end
+  local pattern = base:gsub("[%.%+%*%?%(%)%|%[%]{}%^%$\\]", "\\%0") .. "|%[0-9a-f]{2}"
+  -- `a&b.md` is `a&amp;b.md` in HTML
+  if base:find("[&<>\"']") then pattern = pattern .. "|&[a-z0-9#]+;" end
+  return pattern
 end
 
 --- Build the `rg --files-with-matches` argv for the prefilter.
@@ -113,21 +119,22 @@ end
 ---@param needle string
 ---@return string[]
 local function rg_cmd(root, needle)
-  return {
+  local cmd = {
     "rg",
+    "--no-config",
     "--files-with-matches",
-    "--fixed-strings",
+    "--ignore-case",
+    "--text",
+    "--no-ignore",
+    "--hidden",
     "--color=never",
     "--iglob",
     "*.md",
-    "-g",
-    "!.git/*",
-    "-g",
-    "!node_modules/*",
-    "--",
-    needle,
-    root,
   }
+  for name in pairs(ignore.as_set()) do
+    vim.list_extend(cmd, { "-g", "!" .. name })
+  end
+  return vim.list_extend(cmd, { "--", needle, root })
 end
 
 --- Parse `rg --files-with-matches` stdout into a file list, and report
@@ -155,13 +162,16 @@ local function rg_files(result)
   return files, determined
 end
 
---- Pure-Lua fallback candidate list (every `*.md` under root, as `globpath("**/*.md")` shows them: no dot
---- entries), without the folders a project search never wants (`.git`, `node_modules`, `.claude`, ...).
+--- Pure-Lua fallback candidate list (every `*.md` under root, in hidden folders too), without the folders a project search never wants (`.git`, `node_modules`, `.claude`, ...).
 --- `globpath` itself took 1.1 to 7.3 s on a real repository on Windows; this walk is 10 to 20 times
 --- faster (lib.nvim `collect_recursive.files_with_ext`, measured 2026-11-17).
 ---@param root string
 ---@return string[]
-local function glob_files(root) return collect.files_with_ext(globbable(root), { "md" }) end
+---@return boolean complete  false when a folder could not be read
+local function glob_files(root)
+  local files, errors = collect.files_with_ext(globbable(root), { "md" }, { hidden = true })
+  return files, errors == nil
+end
 
 --- The target, spelled the way the scanned candidates are spelled.
 ---
@@ -183,7 +193,7 @@ local function glob_files(root) return collect.files_with_ext(globbable(root), {
 local function comparable(target_path) return globbable(target_path) end
 
 --- Scan a candidate file list for links resolving to `wanted` (a `path.key`). Reads each file fully so fenced code blocks are
---- skipped (link_scan.from_lines is fence-aware) — the same correctness the
+--- skipped (link_scan.references is fence-aware) — the same correctness the
 --- non-prefiltered version had.
 ---
 --- ERR-11: a candidate surviving the rg/glob prefilter can still fail to read
@@ -198,24 +208,34 @@ local function comparable(target_path) return globbable(target_path) end
 ---@param files string[]
 ---@param wanted string
 ---@param root string
+---@param complete boolean  false when `files` may lack some
 ---@return MarkdownFileRef[]
----@return boolean determined  false when a candidate file could not be read
-local function scan(files, wanted, root)
+---@return boolean determined  false when a candidate file or a folder could not be read
+local function scan(files, wanted, root, complete)
   local out = {}
-  local determined = true
+  local determined = complete
   for _, file in ipairs(files) do
     if not is_ignored(file, root) then
       local ok, lines = pcall(vim.fn.readfile, file)
       if ok and lines then
         local file_dir = vim.fn.fnamemodify(file, ":h")
-        for _, lk in ipairs(link_scan.from_lines(lines)) do
-          if lk.kind == "mdlink" and lk.target and not lk.target:match("^#") then
-            local resolved, base_used, is_abs = path.resolve_traced(lk.target, file_dir)
+        for _, lk in ipairs(link_scan.references(lines)) do
+          if not lk.target:match("^#") then
+            local target, fragment = lk.target, nil
+            local resolved, base_used, is_abs = path.resolve_traced(target, file_dir)
+            -- `t.md#part` is a link to t.md, unless a file has that very name
+            local before, part = target:match("^([^#]+)(#.*)$")
+            if before and not uv.fs_stat(resolved or "") then
+              fragment = part
+              resolved, base_used, is_abs = path.resolve_traced(before, file_dir)
+            end
             if resolved and path.key(resolved) == wanted then
               out[#out + 1] = {
                 file = file,
                 line = lk.lnum,
                 target = lk.target,
+                kind = lk.kind,
+                fragment = fragment,
                 display = lk.display,
                 base_dir = base_used,
                 is_absolute = is_abs,
@@ -253,17 +273,21 @@ function M.find_references(target_path, opts)
   local needle = needle_for(target_path)
 
   local files
+  local complete = true
   if needle and rg_available() then
     local rg_result, determined = rg_files(vim.system(rg_cmd(root, needle), { text = true }):wait())
     -- An errored rg run (root vanished, permission denied, killed, ...) is
     -- "we don't know", not "zero candidates" -- fall back to the exhaustive
     -- glob so a real answer, not a false negative, reaches the caller.
-    files = determined and rg_result or glob_files(root)
+    files = rg_result
+    if not determined then
+      files, complete = glob_files(root)
+    end
   else
-    files = glob_files(root)
+    files, complete = glob_files(root)
   end
 
-  return scan(files, wanted, root)
+  return scan(files, wanted, root, complete)
 end
 
 --- Async variant: identical result to `find_references`, but the (potentially
@@ -299,12 +323,18 @@ function M.find_references_async(target_path, opts, callback)
       -- fallback decision (and the call itself) inside vim.schedule, same as
       -- the "rg not installed" branch below.
       vim.schedule(function()
-        if not determined then files = glob_files(root) end
-        callback(scan(files, wanted, root))
+        local complete = true
+        if not determined then
+          files, complete = glob_files(root)
+        end
+        callback(scan(files, wanted, root, complete))
       end)
     end)
   else
-    vim.schedule(function() callback(scan(glob_files(root), wanted, root)) end)
+    vim.schedule(function()
+      local files, complete = glob_files(root)
+      callback(scan(files, wanted, root, complete))
+    end)
   end
 end
 
@@ -314,17 +344,24 @@ end
 ---   - relative-to-a-base original → new path relative to that same base,
 ---                                   preserving a leading `./` when it doesn't
 ---                                   climb up
+---   - `t%20x.md#part`            → escapes and the `#part` are kept
 --- Falls back to a cwd-relative path if the ref carries no base info.
 ---@param ref MarkdownFileRef
 ---@param new_abs_path string  New absolute path of the moved/renamed file.
 ---@return string  The link target to write in place of `ref.target`.
 function M.retarget(ref, new_abs_path)
-  if ref.is_absolute then return (path.normalize(new_abs_path)) end
-
-  local base = ref.base_dir or vim.fn.getcwd()
-  local rel = path.relative_to(base, new_abs_path)
-  if ref.had_dot_prefix and not rel:match("^%.%.?/") and rel ~= "." then rel = "./" .. rel end
-  return rel
+  local out
+  if ref.is_absolute then
+    out = path.normalize(new_abs_path)
+  else
+    local base = ref.base_dir or vim.fn.getcwd()
+    out = path.relative_to(base, new_abs_path)
+    if ref.had_dot_prefix and not out:match("^%.%.?/") and out ~= "." then out = "./" .. out end
+  end
+  if ref.target:find("%%%x%x") then
+    out = out:gsub("[^%w%-%._~/:]", function(c) return ("%%%02X"):format(c:byte()) end)
+  end
+  return out .. (ref.fragment or "")
 end
 
 -- Exposed for tests only.

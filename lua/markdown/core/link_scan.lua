@@ -156,6 +156,57 @@ function M.from_lines(lines)
   return out
 end
 
+--- Every target in `lines` that names something, for the question "who links to this file": the links of
+--- `from_lines` without bare URLs, and what a line-wise `[text](target)` does not see -- a link whose text holds
+--- brackets (a badge, `[![b](b.png)](t.md)`) or began on the line before, and a definition `[ref]: target`.
+---@param lines string[]
+---@return Mkdn.Link[]
+function M.references(lines)
+  local out = {}
+  local in_fence = false
+  for i, line in ipairs(lines) do
+    if line:match(FENCE) then in_fence = not in_fence end
+    if not in_fence then
+      local ends = {}
+      for _, lk in ipairs(M.from_line(line, i)) do
+        if lk.kind ~= "url" then
+          out[#out + 1] = lk
+          ends[lk.col_end + 1] = true
+        end
+      end
+
+      ---@param s integer
+      ---@param e integer
+      ---@param inner string
+      local function add(s, e, inner)
+        local target = link_target(inner)
+        if target == "" then return end
+        out[#out + 1] = {
+          display = line:sub(s, e),
+          target = target,
+          kind = "mdlink",
+          lnum = i,
+          col = s - 1,
+          col_end = e - 1,
+        }
+      end
+
+      local code = code_spans(line)
+      local from = 1
+      while true do
+        local s, e, paren = line:find("%](%b())", from)
+        if not s then break end
+        if not ends[e] and not inside(code, s) then add(s, e, paren:sub(2, -2)) end
+        from = s + 1
+      end
+
+      local s, e, label, inner = line:find("^[%s>]*%[([^%]]+)%]:%s*(%S.*)$")
+      if s and label:sub(1, 1) ~= "^" then add(s, e, inner) end
+    end
+  end
+  return out
+end
+
 --- Extract all links in a buffer (skips fenced code blocks).
 ---@param bufnr? integer
 ---@return Mkdn.Link[]

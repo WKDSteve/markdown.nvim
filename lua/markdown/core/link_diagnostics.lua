@@ -84,9 +84,13 @@ function M.collect(bufnr)
           }
         end
       elseif path and path ~= "" and not is_external(path) then
-        local full = resolve_path(bufnr, path)
-        -- a file may be called `a#b.md`
-        if uv.fs_stat(full) == nil and uv.fs_stat(resolve_path(bufnr, lk.target)) == nil then
+        -- a file may be called `a#b.md`, and `sp%20ace.md` is a link to `sp ace.md`
+        local decode = require("markdown.util.path").percent_decode
+        local found = false
+        for _, name in ipairs({ path, decode(path), lk.target }) do
+          found = found or uv.fs_stat(resolve_path(bufnr, name)) ~= nil
+        end
+        if not found then
           out[#out + 1] = {
             lnum = lk.lnum - 1,
             col = lk.col,

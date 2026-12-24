@@ -22,7 +22,9 @@ local function resolve(target, base_dir)
   end
   local base = (base_dir ~= "" and base_dir) or vim.fn.getcwd()
   -- `new.md#section` asks for new.md, unless a file has that very name
-  if not uv.fs_stat(base .. "/" .. target) then target = target:gsub("#.*$", "") end
+  if not uv.fs_stat(base .. "/" .. target) then
+    target = require("markdown.util.path").percent_decode((target:gsub("#.*$", "")))
+  end
   return vim.fn.fnamemodify(base .. "/" .. target, ":p")
 end
 
