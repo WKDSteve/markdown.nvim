@@ -272,7 +272,7 @@ end
 --- Consecutive delimiters yield empty fields, so leading delimiters produce
 --- leading empty columns.
 ---@param line string
----@param sep string  single character
+---@param sep string  single character, of one or more bytes
 ---@return string[]
 ---@internal
 local function split_char(line, sep)
@@ -295,7 +295,8 @@ local function split_char(line, sep)
     elseif c == '"' and ws_only then
       in_q = true
       buf = {} -- drop any leading whitespace collected before the quote
-    elseif c == sep then
+    elseif line:sub(i, i + #sep - 1) == sep then
+      i = i + #sep - 1
       out[#out + 1] = vim.trim(table.concat(buf))
       buf, ws_only = {}, true
     else
