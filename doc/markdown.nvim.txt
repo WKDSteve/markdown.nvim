@@ -79,7 +79,7 @@ Included subsystems:
 ==============================================================================
 2. REQUIREMENTS                                *markdown.nvim-requirements*
 
-  * Neovim >= 0.9
+  * Neovim >= 0.11
   * lib.nvim (https://github.com/WKDSteve/lib.nvim) — REQUIRED. Supplies
     the :Markdown/:TableView* command layer (lib.nvim.bindings.usercmd.composer) and
     core/table_mode.lua's buffer debouncing.
