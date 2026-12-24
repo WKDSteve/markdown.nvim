@@ -87,8 +87,9 @@ end
 ---@field had_dot_prefix boolean  Whether the raw target started with `./` or `.\`.
 
 --- The folders no search enters. Not the shared ignore list: a note in `build`, `out` or `.github` is a note, and
---- its link breaks like any other when the file is deleted.
-local SKIP = { ".git", "node_modules" }
+--- its link breaks like any other when the file is deleted. `.claude/worktrees` holds other checkouts of the same
+--- repository, whose links lead to their own copy of the file (167000 of 177000 notes in one vault: minutes).
+local SKIP = { ".git", "node_modules", ".claude/worktrees" }
 
 --- The ripgrep prefilter pattern: the final path component of `target_path` (works for files and directories), or
 --- an escape that may stand for a part of it. Too many candidates cost a read each, one too few is a wrong count.
@@ -121,7 +122,7 @@ local function rg_cmd(root, needle)
     "*.md",
   }
   for _, name in ipairs(SKIP) do
-    vim.list_extend(cmd, { "-g", "!" .. name })
+    vim.list_extend(cmd, { "-g", "!**/" .. name })
   end
   return vim.list_extend(cmd, { "--", needle, root })
 end
@@ -151,30 +152,45 @@ local function rg_files(result)
   return files, determined
 end
 
+--- The `*.md` files among `paths`.
+---@param paths string[]
+---@return string[]
+local function markdown_files(paths)
+  return vim.tbl_filter(function(p) return p:lower():match("%.md$") ~= nil end, paths)
+end
+
+---@param abs_path string
+---@param is_dir boolean
+---@return boolean
+local function skipped(abs_path, is_dir)
+  if not is_dir then return false end
+  abs_path = "/" .. abs_path:gsub("\\", "/")
+  for _, dir in ipairs(SKIP) do
+    if vim.endswith(abs_path, "/" .. dir) then return true end
+  end
+  return false
+end
+
 --- Pure-Lua fallback candidate list: every `*.md` under root, in hidden folders too, without the folders in `SKIP`.
 --- `globpath` itself took 1.1 to 7.3 s on a real repository on Windows; this walk is 10 to 20 times
---- faster (lib.nvim `collect_recursive.files_with_ext`, measured 2026-11-17).
+--- faster (lib.nvim `collect_recursive`, measured 2026-11-17).
 ---@param root string
 ---@return string[]
 ---@return boolean complete  false when a folder could not be read
 local function glob_files(root)
-  local files, errors = collect.files_with_ext(
-    globbable(root),
-    { "md" },
-    { dirs = SKIP, hidden = true }
-  )
-  return files, errors == nil
+  local paths, errors = collect.files(globbable(root), { ignore = skipped })
+  return markdown_files(paths), errors == nil
 end
 
 --- `glob_files` without blocking the editor.
 ---@param root string
 ---@param on_done fun(files: string[], complete: boolean)
 local function glob_files_async(root, on_done)
-  local opts = { ignore = collect.skip({ dirs = SKIP, hidden = true }) }
-  collect.files_async(globbable(root), opts, function(paths, errors)
-    local files = vim.tbl_filter(function(p) return p:lower():match("%.md$") ~= nil end, paths)
-    on_done(files, errors == nil)
-  end)
+  collect.files_async(
+    globbable(root),
+    { ignore = skipped },
+    function(paths, errors) on_done(markdown_files(paths), errors == nil) end
+  )
 end
 
 --- The target, spelled the way the scanned candidates are spelled.
@@ -196,7 +212,36 @@ end
 ---@return string
 local function comparable(target_path) return globbable(target_path) end
 
---- Add the links in `file` that resolve to `wanted` (a `path.key`) to `out`. The file is read whole so fenced code
+---@class Mkdn.WantedFile
+---@field name string  The file name, lower case.
+---@field is fun(p: string): boolean  `path.same_file` of it.
+
+---@param target_path string
+---@return Mkdn.WantedFile
+local function wanted_file(target_path)
+  local p = comparable(target_path)
+  return { name = vim.fn.tolower(vim.fs.basename((p:gsub("[/\\]+$", "")))), is = path.same_file(p) }
+end
+
+--- Whether `target`, written in a file of `dir`, points at the wanted file. `t.md#part` is a link to t.md, unless a
+--- file has that very name.
+---@param target string
+---@param dir string
+---@param is_wanted fun(p: string): boolean
+---@return boolean hit
+---@return string|nil base_used
+---@return boolean is_absolute
+---@return string|nil fragment  the `#part` that does not belong to the file name
+local function points_at(target, dir, is_wanted)
+  local resolved, base_used, is_abs = path.resolve_traced(target, dir)
+  if resolved and is_wanted(resolved) then return true, base_used, is_abs, nil end
+  local file, fragment = target:match("^([^#]+)(#.*)$")
+  if not file or uv.fs_stat(resolved or "") then return false, nil, false, nil end
+  resolved, base_used, is_abs = path.resolve_traced(file, dir)
+  return resolved ~= nil and is_wanted(resolved), base_used, is_abs, fragment
+end
+
+--- Add the links in `file` that point at `wanted` to `out`. The file is read whole so fenced code
 --- blocks are skipped (link_scan.references is fence-aware).
 ---
 --- ERR-11: a candidate surviving the rg/glob prefilter can still fail to read
@@ -208,7 +253,7 @@ local function comparable(target_path) return globbable(target_path) end
 --- not a confirmed count -- the same distinction `rg_files` already draws for
 --- an errored rg run, just at the per-file read instead of the whole search.
 ---@param file string
----@param wanted string
+---@param wanted Mkdn.WantedFile
 ---@param out MarkdownFileRef[]
 ---@return boolean read  false when the file could not be read
 local function scan_file(file, wanted, out)
@@ -216,16 +261,9 @@ local function scan_file(file, wanted, out)
   if not ok or not lines then return false end
   local file_dir = vim.fn.fnamemodify(file, ":h")
   for _, lk in ipairs(link_scan.references(lines)) do
-    if not lk.target:match("^#") then
-      local target, fragment = lk.target, nil
-      local resolved, base_used, is_abs = path.resolve_traced(target, file_dir)
-      -- `t.md#part` is a link to t.md, unless a file has that very name
-      local before, part = target:match("^([^#]+)(#.*)$")
-      if before and not uv.fs_stat(resolved or "") then
-        fragment = part
-        resolved, base_used, is_abs = path.resolve_traced(before, file_dir)
-      end
-      if resolved and path.key(resolved) == wanted then
+    if not lk.target:match("^#") and path.may_name(lk.target, wanted.name) then
+      local hit, base_used, is_abs, fragment = points_at(lk.target, file_dir, wanted.is)
+      if hit then
         out[#out + 1] = {
           file = file,
           line = lk.lnum,
@@ -244,7 +282,7 @@ local function scan_file(file, wanted, out)
 end
 
 ---@param files string[]
----@param wanted string
+---@param wanted Mkdn.WantedFile
 ---@param complete boolean  false when `files` may lack some
 ---@return MarkdownFileRef[]
 ---@return boolean determined  false when a candidate file or a folder could not be read
@@ -261,7 +299,7 @@ local SLICE_NS = 10 * 1e6
 
 --- `scan` in slices on the main loop.
 ---@param files string[]
----@param wanted string
+---@param wanted Mkdn.WantedFile
 ---@param complete boolean
 ---@param callback fun(refs: MarkdownFileRef[], determined: boolean)
 local function scan_async(files, wanted, complete, callback)
@@ -296,7 +334,7 @@ function M.find_references(target_path, opts)
   -- candidates and `wanted` in a single spelling. Fixing only `wanted` moves
   -- the mismatch from the glob path to the rg path instead of removing it.
   local root = comparable(opts.root or vim.fn.getcwd())
-  local wanted = path.key(comparable(target_path))
+  local wanted = wanted_file(target_path)
   local needle = needle_for(target_path)
 
   local files
@@ -340,7 +378,7 @@ function M.find_references_async(target_path, opts, callback)
   -- candidates and `wanted` in a single spelling. Fixing only `wanted` moves
   -- the mismatch from the glob path to the rg path instead of removing it.
   local root = comparable(opts.root or vim.fn.getcwd())
-  local wanted = path.key(comparable(target_path))
+  local wanted = wanted_file(target_path)
   local needle = needle_for(target_path)
 
   local function without_rg()
@@ -384,8 +422,12 @@ function M.retarget(ref, new_abs_path)
     out = path.relative_to(base, new_abs_path)
     if ref.had_dot_prefix and not out:match("^%.%.?/") and out ~= "." then out = "./" .. out end
   end
-  if ref.target:find("%%%x%x") then
-    out = out:gsub("[^%w%-%._~/:]", function(c) return ("%%%02X"):format(c:byte()) end)
+  local old = ref.target:sub(1, #ref.target - #(ref.fragment or ""))
+  -- escaped before, or a blank that `[t](old.md)` cannot hold without angle brackets: escape. Letters like `Ü` are
+  -- written the way the old target wrote them.
+  if old:find("%%%x%x") or (out:find("%s") and not old:find("%s")) then
+    local plain = old:find("%%[89A-Fa-f]%x") and "[^%w%-%._~/:]" or "[^%w%-%._~/:\128-\255]"
+    out = out:gsub(plain, function(c) return ("%%%02X"):format(c:byte()) end)
   end
   return out .. (ref.fragment or "")
 end

@@ -38,6 +38,8 @@ return function(H)
       [".notes/n.md"] = { "[a](../t.md)" },
       ["build/out/b.md"] = { "[a](../../t.md)" },
       [".github/g.md"] = { "[a](../t.md)" },
+      [".claude/c.md"] = { "[a](../t.md)" },
+      ["worktrees/w.md"] = { "[a](../t.md)" },
     }
     local want = vim.tbl_keys(links)
     for rel, lines in pairs(links) do
@@ -46,6 +48,10 @@ return function(H)
     -- none of these is a link to t.md
     write("no.md", { "`[a](t.md)`", "[^r]: t.md", "[a](#t.md)", "```", "[a](t.md)", "```", "t.md" })
     write("node_modules/p/x.md", { "[a](../../t.md)" })
+    write(".git/x.md", { "[a](../t.md)" })
+    write(".claude/worktrees/x/n.md", { "[a](../../../t.md)" })
+    write(".claude/worktrees/x/own.md", { "# O" })
+    write(".claude/worktrees/x/link.md", { "[a](own.md)" })
     write("spaces.md", { "[a](sp%20ace.md)", "[b](<sp ace.md>)", "[c](sp%20ace.md#p)" })
     write("amp.md", { '<img src="a&amp;b.md">' })
 
@@ -75,6 +81,9 @@ return function(H)
       vim.wait(5000, function() return later ~= nil end)
       eq(later, #want, "the same count asynchronously" .. how)
       eq(complete, true, "which is complete" .. how)
+      local inner = root .. "/.claude/worktrees/x"
+      local own = file_refs.find_references(inner .. "/own.md", { root = inner })
+      eq(#own, 1, "a project that is such a checkout is searched" .. how)
       eq(#linking("sp ace.md"), 3, "links to a name with a space" .. how)
       eq(#linking("a&b.md"), 1, "an HTML entity in the name" .. how)
     end
@@ -104,6 +113,20 @@ return function(H)
       "sub/new%20name.md | sub/new name.md | sub/new%20name.md#p",
       "retarget"
     )
+    write("esc.md", { "[a](%74.md)", "[b](t.md#a%20b)", "[c](t.md)" })
+    local how = {}
+    for _, ref in ipairs(select(2, linking("t.md"))) do
+      if ref.file:find("esc.md", 1, true) then
+        how[#how + 1] = file_refs.retarget(ref, root .. "/Ü.md")
+        how[#how + 1] = file_refs.retarget(ref, root .. "/n w.md")
+      end
+    end
+    eq(
+      table.concat(how, " | "),
+      "Ü.md | n%20w.md | Ü.md#a%20b | n%20w.md#a%20b | Ü.md | n%20w.md",
+      "retarget: a letter stays as it is, a blank is escaped where no angle brackets stand"
+    )
+    vim.fn.delete(root .. "/esc.md")
 
     -- ── DD: the whole repository counts, not only the current directory ──
     local confirm, link_delete =
@@ -119,6 +142,31 @@ return function(H)
       vim.wait(5000, function() return asked ~= nil end)
       local others = ("%d other links"):format(#want - 1)
       H.ok(tostring(asked):find(others, 1, true), "DD in a subfolder: " .. tostring(asked))
+
+      -- the note and the file in two repositories, the current directory in neither: both are searched
+      vim.fn.mkdir(root .. "/two/a/.git", "p")
+      vim.fn.mkdir(root .. "/two/b/.git", "p")
+      vim.fn.mkdir(root .. "/two/c", "p")
+      write("two/b/f.md", { "# F" })
+      write("two/a/one.md", { "[f](../b/f.md)" })
+      write("two/a/two.md", { "[f](../b/f.md)" })
+      write("two/b/three.md", { "[f](f.md)" })
+      write("two/c/four.md", { "[f](../b/f.md)" })
+      vim.cmd("cd " .. vim.fn.fnameescape(root .. "/two/c"))
+      vim.cmd("edit " .. vim.fn.fnameescape(root .. "/two/a/one.md"))
+      asked = nil
+      link_delete.run(0)
+      vim.wait(5000, function() return asked ~= nil end)
+      H.ok(tostring(asked):find("3 other links", 1, true), "both repositories: " .. tostring(asked))
+
+      -- a buffer that is gone when the answer comes: no dialog, no error
+      asked = nil
+      link_delete.run(0)
+      vim.cmd("bwipeout!")
+      vim.wait(500, function() return asked ~= nil end)
+      eq(asked, nil, "no dialog for a closed buffer")
+      vim.cmd("cd " .. vim.fn.fnameescape(root .. "/private"))
+      vim.cmd("edit note.md")
 
       -- a search that takes its time is announced, a quick one is not
       vim.notify = function(msg) said[#said + 1] = tostring(msg) end

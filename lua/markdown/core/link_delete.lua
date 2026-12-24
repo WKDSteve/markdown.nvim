@@ -61,7 +61,7 @@ end
 
 ---@class Mkdn.LinkDeleteCandidate
 ---@field link Mkdn.Link       # The link the target came from.
----@field target_path string   # Raw target with any `#fragment` removed.
+---@field target_path string   # Raw target without a `#fragment` (kept when it is part of the file name).
 ---@field resolved string      # Absolute path on disk (exists, and is a file).
 ---@field total integer        # How many links the line carried in total.
 
@@ -82,6 +82,9 @@ function M.candidate(line, lnum)
   for _, link in ipairs(links) do
     if link.kind ~= "url" and not is_non_file(link.target) then
       local target_path = split_fragment(link.target)
+      -- a file may be called `a#b.md`: then `a` is not the one to delete
+      local whole = path.resolve(link.target)
+      if whole and uv.fs_stat(whole) then target_path = link.target end
       if not is_non_file(target_path) then
         saw_file_target = true
         local resolved = path.resolve(target_path)
@@ -137,10 +140,10 @@ end
 ---@param lnum integer
 ---@return integer
 local function count_others(refs, self_file, lnum)
-  local wanted = self_file ~= "" and path.key(self_file) or nil
+  local is_self = self_file ~= "" and path.same_file(self_file) or nil
   local n = 0
   for _, ref in ipairs(refs) do
-    local same = wanted ~= nil and path.key(ref.file) == wanted and ref.line == lnum
+    local same = is_self ~= nil and ref.line == lnum and is_self(ref.file)
     if not same then n = n + 1 end
   end
   return n
@@ -175,17 +178,54 @@ local function question(cand, others, determined)
 end
 
 ---@internal
---- Where to look for other links to `target`: the repository it lives in, or the current directory when there is
---- none, or when it holds that repository.
+--- Where to look for other links to `target`: the repository it lives in, the one of the note with the link (it may be
+--- another one, and its other notes link there too), and the current directory. A folder inside another of them is
+--- searched with that one.
 ---@param target string
----@return string
-local function search_root(target)
-  local cwd = vim.fn.getcwd()
-  local git = vim.fs.find(".git", { path = vim.fs.dirname(target), upward = true, limit = 1 })[1]
-  if not git then return cwd end
-  local root = vim.fs.dirname(git)
-  local cwd_key = path.key(cwd):gsub("/$", "") .. "/"
-  return vim.startswith(path.key(root) .. "/", cwd_key) and cwd or root
+---@param self_file string
+---@return string[]
+local function search_roots(target, self_file)
+  local dirs = { vim.fn.getcwd() }
+  for _, file in ipairs({ target, self_file }) do
+    local git = file ~= ""
+      and vim.fs.find(".git", { path = vim.fs.dirname(file), upward = true, limit = 1 })[1]
+    if git then dirs[#dirs + 1] = vim.fs.dirname(git) end
+  end
+  local roots, keys = {}, {}
+  for _, dir in ipairs(dirs) do
+    local key = path.key(dir):gsub("/$", "") .. "/"
+    local inside = false
+    for i = #roots, 1, -1 do
+      if vim.startswith(key, keys[i]) then
+        inside = true
+      elseif vim.startswith(keys[i], key) then
+        table.remove(roots, i)
+        table.remove(keys, i)
+      end
+    end
+    if not inside then
+      roots[#roots + 1], keys[#keys + 1] = dir, key
+    end
+  end
+  return roots
+end
+
+---@internal
+--- `file_refs.find_references_async` over several folders, one after the other.
+---@param roots string[]
+---@param target string
+---@param callback fun(refs: MarkdownFileRef[], determined: boolean)
+local function find_in(roots, target, callback)
+  local all, complete = {}, true
+  local function step(i)
+    if not roots[i] then return callback(all, complete) end
+    file_refs.find_references_async(target, { root = roots[i] }, function(refs, determined)
+      vim.list_extend(all, refs)
+      complete = complete and determined
+      step(i + 1)
+    end)
+  end
+  step(1)
 end
 
 --- After how long a search that still runs is announced: without a word, `DD` looks as if it had done nothing.
@@ -226,16 +266,19 @@ function M.run(bufnr)
 
   local self_file = api.nvim_buf_get_name(bufnr)
 
-  local root = search_root(cand.resolved)
+  local roots = search_roots(cand.resolved, self_file)
   local searched = false
   vim.defer_fn(function()
     if searched then return end
     notify.info(
-      ("looking for other links to %s in %s ..."):format(vim.fs.basename(cand.resolved), root)
+      ("looking for other links to %s in %s ..."):format(
+        vim.fs.basename(cand.resolved),
+        table.concat(roots, ", ")
+      )
     )
   end, M.HINT_MS)
 
-  file_refs.find_references_async(cand.resolved, { root = root }, function(refs, determined)
+  find_in(roots, cand.resolved, function(refs, determined)
     searched = true
     if not api.nvim_buf_is_valid(bufnr) then return end
 

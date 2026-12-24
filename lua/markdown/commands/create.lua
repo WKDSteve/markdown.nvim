@@ -17,15 +17,14 @@ local function resolve(target, base_dir)
   -- expand_path, not vim.fn.expand (SEC-34): `target` is a link target
   -- the user typed when creating the file, not a Vim cmdline special.
   target = expand_path(target)
-  if target:match("^/") or target:match("^%a:[/\\]") then
-    return vim.fn.fnamemodify(target, ":p")
+  if not (target:match("^/") or target:match("^%a:[/\\]")) then
+    target = ((base_dir ~= "" and base_dir) or vim.fn.getcwd()) .. "/" .. target
   end
-  local base = (base_dir ~= "" and base_dir) or vim.fn.getcwd()
-  -- `new.md#section` asks for new.md, unless a file has that very name
-  if not uv.fs_stat(base .. "/" .. target) then
-    target = require("markdown.util.path").percent_decode((target:gsub("#.*$", "")))
+  -- `new.md#section` asks for new.md, unless a file has that very name. Only the last component: a folder may be `C#`.
+  if not uv.fs_stat(target) then
+    target = require("markdown.util.path").percent_decode((target:gsub("#[^/\\]*$", "")))
   end
-  return vim.fn.fnamemodify(base .. "/" .. target, ":p")
+  return vim.fn.fnamemodify(target, ":p")
 end
 
 --- Ensure a path exists. Trailing slash => directory, otherwise a file (with

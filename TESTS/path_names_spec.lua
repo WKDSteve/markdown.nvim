@@ -73,6 +73,31 @@ return function(H)
     vim.system, executable.exists = real_system, exists
     eq(n, 3, "a killed rg is no answer")
 
+    -- the name `t#x.md` is no link to a file `t`
+    write("anchor/t", { "" })
+    write("anchor/t#x.md", { "" })
+    write("anchor/i.md", { "[t](t#x.md)" })
+    eq(refs_of("anchor/t", root .. "/anchor"), 0, "t#x.md is no link to t")
+    eq(refs_of("anchor/t#x.md", root .. "/anchor"), 1, "but to t#x.md")
+    vim.cmd("edit " .. vim.fn.fnameescape(root .. "/anchor/i.md"))
+    local cand = require("markdown.core.link_delete").candidate("[t](t#x.md)", 1)
+    eq(
+      cand and vim.fs.basename((cand.resolved:gsub("\\", "/"))),
+      "t#x.md",
+      "DD offers t#x.md, not t"
+    )
+    vim.cmd("silent! %bwipeout!")
+
+    -- another spelling is the same file where the disk folds case (Windows, macOS, a mounted drive)
+    write("fold/target.md", { "# T" })
+    write("fold/i.md", { "[t](TARGET.md)" })
+    local folds = vim.uv.fs_stat(root .. "/fold/TARGET.md") ~= nil
+    eq(
+      refs_of("fold/target.md", root .. "/fold"),
+      folds and 1 or 0,
+      "TARGET.md, as the disk sees it"
+    )
+
     if windows then return end
 
     if vim.fn.has("mac") == 0 then

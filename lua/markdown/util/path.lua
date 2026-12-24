@@ -224,7 +224,8 @@ local function on_disk(p)
   return decoded, decoded ~= literal and uv.fs_stat(decoded) ~= nil
 end
 
---- One spelling per file, to compare two absolute paths: links in the folder part are resolved (a buffer opened as
+--- One spelling per folder, to ask whether one absolute path lies in another (for "is it the same file" there is
+--- `same_file`, which asks the disk): links in the folder part are resolved (a buffer opened as
 --- `~/.config/nvim/x.md` lives in the dotfiles folder the link points at), and upper and lower case count as one only
 --- where the file system does the same.
 ---@param p string
@@ -236,6 +237,54 @@ function M.key(p)
   if real then p = to_slashes(real):gsub("/$", "") .. "/" .. name end
   if vim.fn.has("win32") == 1 or vim.fn.has("mac") == 1 then p = p:lower() end
   return p
+end
+
+--- A test for "names the same file as `p`", for absolute paths. Two spellings that differ in case only are one file
+--- when the disk says so (a Windows drive mounted on Linux folds case, a Linux folder does not); when there is nothing
+--- on disk to ask, the habit of the system decides. Main loop only.
+---@param p string
+---@return fun(other: string): boolean
+function M.same_file(p)
+  local lower = vim.fn.tolower
+  ---@param q string
+  ---@return string
+  local function real_folder(q)
+    local dir, name = q:match("^(.*)/([^/]+)$")
+    local real = dir and uv.fs_realpath(dir == "" and "/" or dir)
+    return real and (to_slashes(real):gsub("/$", "") .. "/" .. name) or q
+  end
+  p = collapse(to_slashes(p))
+  local name, wanted, stat = lower(vim.fs.basename(p)), real_folder(p), uv.fs_stat(p)
+  local folded = lower(wanted)
+  local folds = vim.fn.has("win32") == 1 or vim.fn.has("mac") == 1
+  return function(other)
+    other = collapse(to_slashes(other))
+    if lower(vim.fs.basename(other)) ~= name then return false end
+    other = real_folder(other)
+    if other == wanted then return true end
+    if lower(other) ~= folded then return false end
+    local st = stat and uv.fs_stat(other)
+    if stat and st then return st.ino == stat.ino and st.dev == stat.dev end
+    return folds
+  end
+end
+
+--- Whether the link `target` may point at a file called `name`, judged by its last component alone and without the
+--- disk. A search asks this of every link before it resolves one.
+---@param target string
+---@param name string  A lower-case file name.
+---@return boolean
+function M.may_name(target, name)
+  target = to_slashes(target)
+  for _, t in ipairs({ target, (target:gsub("#.*$", "")) }) do
+    for _, spelled in ipairs({ t, M.percent_decode(t) }) do
+      local last = to_slashes(spelled):gsub("/+$", ""):match("[^/]*$")
+      -- a dot folder or a variable says nothing about the name
+      if last:match("^%.*$") or last:find("[$~]") or last:find("%%[%w_]+%%") then return true end
+      if vim.fn.tolower(last) == name then return true end
+    end
+  end
+  return false
 end
 
 --- Resolve a raw link target to an absolute filesystem path (OS-native seps),
