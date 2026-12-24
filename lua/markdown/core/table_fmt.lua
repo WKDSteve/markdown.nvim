@@ -121,7 +121,11 @@ end
 ---@internal
 ---@param s string
 ---@return string
-local function strip_tags(s) return M.trim((s:gsub("<[^>]*>", ""))) end
+local function strip_tags(s)
+  -- line breaks and indentation of the source are one space, as in a browser; a cell is one line in markdown
+  s = s:gsub("<[Bb][Rr]%s*/?>", " "):gsub("<[^>]*>", ""):gsub("%s+", " ")
+  return M.trim(s)
+end
 
 --- Parse the first `<table>...</table>` in `html` into rows of plain-text
 --- cells: HTML tags inside a cell are stripped and entities unescaped. The
