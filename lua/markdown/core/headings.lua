@@ -301,7 +301,7 @@ function M.shift_visual_selection(delta)
   local srow = math.min(start_line, end_line)
   local erow = math.max(start_line, end_line)
 
-  vim.cmd("normal! \\<Esc>")
+  vim.cmd("normal! \27")
 
   if srow > 0 and erow > 0 then M.shift_range(srow, erow, delta) end
 end
