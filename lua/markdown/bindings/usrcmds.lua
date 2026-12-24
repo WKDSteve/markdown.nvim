@@ -240,12 +240,13 @@ local function create_mdtable_commands(bufnr)
 
   composer.verb("MDTableToCSV", {
     buffer = bufnr,
-    desc = "[markdown.nvim] Export the table at the cursor as CSV, to PATH or the + register",
+    desc = "[markdown.nvim] Export the table at the cursor as CSV, to PATH or the + register (! overwrites unasked)",
+    bang = true,
     routes = {
       {
         path = {},
         args = { { name = "path", type = "PATH", optional = true } },
-        run = function(ctx) mdtable.to_csv(bufnr, ctx.args.path) end,
+        run = function(ctx) mdtable.to_csv(bufnr, ctx.args.path, { force = ctx.bang }) end,
       },
     },
   })

@@ -211,7 +211,7 @@ Created per markdown buffer by the `usrcmds` handler of the `MarkdownNvimFileTyp
 | `:MDTableLint` | Flag table structural issues via `vim.diagnostic` |
 | `:MDTableFixMissingSeparator` | Insert missing separator lines |
 | `:MDTableDebug` | Print the resolved column-width plan |
-| `:MDTableToCSV [path]` | Export the table at the cursor as CSV |
+| `:MDTableToCSV[!] [path]` | Export the table at the cursor as CSV; `!` overwrites an existing file unasked |
 | `:MDTableFromCSV [path]` | Insert a GFM table parsed from CSV |
 | `:TableViewToggle` | Toggle floating table preview (config default style) |
 | `:TableViewMarkdown` | Toggle floating table preview (aligned Markdown style) |
