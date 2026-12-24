@@ -412,11 +412,12 @@ end
 ---@param p string
 ---@return integer|nil bufnr
 function M.loaded_buffer(p)
-  local wanted = M.key(vim.fn.fnamemodify(p, ":p"))
+  -- compares the names first: this runs for every file of a batch against every open buffer
+  local same = M.same_file(vim.fn.fnamemodify(p, ":p"))
   for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
     if vim.api.nvim_buf_is_loaded(bufnr) and vim.bo[bufnr].buftype == "" then
       local name = vim.api.nvim_buf_get_name(bufnr)
-      if name ~= "" and M.key(name) == wanted then return bufnr end
+      if name ~= "" and same(name) then return bufnr end
     end
   end
   return nil

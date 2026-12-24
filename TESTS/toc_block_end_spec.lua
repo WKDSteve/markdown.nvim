@@ -45,4 +45,24 @@ return function(H)
   })
   H.eq(select(2, closed:gsub("Table of content", "")), 1, "one TOC")
   H.eq(select(2, closed:gsub("%-%-%-", "")), 1, "one separator")
+
+  -- entries with another marker are the TOC too: a second run listed everything twice
+  for _, marker in ipairs({ "1.", "•" }) do
+    local buf = H.scratch("markdown")
+    vim.api.nvim_buf_set_lines(
+      buf,
+      0,
+      -1,
+      false,
+      { "# T", "", "## One", "see [x](#one)", "## Two" }
+    )
+    toc.update_markdown_toc("## Table of content", { marker = marker })
+    local once = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+    toc.update_markdown_toc("## Table of content", { marker = marker })
+    H.eq(
+      table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "|"),
+      table.concat(once, "|"),
+      "marker " .. marker
+    )
+  end
 end

@@ -543,59 +543,59 @@ function M.from_csv(lines)
   -- a CRLF file read in text mode still has its CR
   lines = vim.tbl_map(function(l) return (l:gsub("\r$", "")) end, lines)
 
+  local cells, cur_parts, in_quotes, at_start
+  --- Reads one line on from where the state stands, so a cell over many lines is read once.
   ---@param line string
-  ---@return string[] cells
-  ---@return boolean open  the last cell began with a quote that is not closed
-  local function parse(line)
-    local cells, cur_parts, in_quotes, at_start = {}, {}, false, false
+  local function feed(line)
     local i, n = 1, #line
     while i <= n do
       local ch = line:sub(i, i)
       if in_quotes then
-        if ch == '"' then
-          if line:sub(i + 1, i + 1) == '"' then
-            cur_parts[#cur_parts + 1] = '"'
-            i = i + 1
-          else
-            in_quotes = false
-          end
-        else
+        if ch ~= '"' then
           cur_parts[#cur_parts + 1] = ch
+        elseif line:sub(i + 1, i + 1) == '"' then
+          cur_parts[#cur_parts + 1] = '"'
+          i = i + 1
+        else
+          in_quotes = false
         end
+      elseif ch == '"' then
+        in_quotes, at_start = true, #cur_parts == 0
+      elseif ch == "," then
+        cells[#cells + 1] = table.concat(cur_parts)
+        cur_parts = {}
       else
-        if ch == '"' then
-          in_quotes, at_start = true, #cur_parts == 0
-        elseif ch == "," then
-          cells[#cells + 1] = table.concat(cur_parts)
-          cur_parts = {}
-        else
-          cur_parts[#cur_parts + 1] = ch
-        end
+        cur_parts[#cur_parts + 1] = ch
       end
       i = i + 1
     end
-    cells[#cells + 1] = table.concat(cur_parts)
-    return cells, in_quotes and at_start
+  end
+
+  ---@param line string
+  local function start(line)
+    cells, cur_parts, in_quotes, at_start = {}, {}, false, false
+    feed(line)
   end
 
   local rows = {}
   local i = 1
   while i <= #lines do
     if lines[i] ~= "" then
-      local cells, open = parse(lines[i])
-      if open then
-        -- a quote that is never closed stays the matter of its own line
-        local text = lines[i]
-        for j = i + 1, #lines do
-          text = text .. " " .. lines[j]
-          local joined, still = parse(text)
-          if not still then
-            cells, i = joined, j
-            break
-          end
-        end
+      start(lines[i])
+      local last = i
+      while in_quotes and at_start and last < #lines do
+        last = last + 1
+        cur_parts[#cur_parts + 1] = " "
+        feed(lines[last])
       end
+      if in_quotes and at_start and last > i then
+        -- a quote that is never closed stays the matter of its own line
+        start(lines[i])
+        last = i
+      end
+      cells[#cells + 1] = table.concat(cur_parts)
       rows[#rows + 1] = cells
+      i = last
     end
     i = i + 1
   end

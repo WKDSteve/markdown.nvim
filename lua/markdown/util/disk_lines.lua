@@ -80,6 +80,9 @@ function M.write(path, lines, meta)
   -- makes the file end in one.
   if meta.final_newline and n > 0 then out[#out + 1] = "" end
 
+  -- The rename needs the folder only, so it would replace a file that is write-protected.
+  if (vim.uv or vim.loop).fs_stat(path) and vim.fn.filewritable(path) ~= 1 then return false end
+
   -- A temporary file and a rename: `writefile` empties the file first, and a full disk or a crash in the middle left
   -- half a document. Binary mode of `readfile` hands a NUL over as "\n", so it goes back as one.
   for i, line in ipairs(out) do

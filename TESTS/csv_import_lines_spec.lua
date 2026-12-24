@@ -19,4 +19,13 @@ return function(H)
     "5 pipe,1/6 pipe,2",
     "a quote inside a cell does not join rows"
   )
+
+  -- a stray quote in front of a long file: read once, not once per line
+  local long = { 'a,"open' }
+  for i = 2, 20000 do
+    long[i] = "some text,more text,a third cell"
+  end
+  local t = vim.uv.hrtime()
+  H.eq(#from_csv(long), 20000, "a row per line")
+  H.ok((vim.uv.hrtime() - t) / 1e9 < 20, "in linear time")
 end

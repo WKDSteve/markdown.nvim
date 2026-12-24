@@ -23,6 +23,17 @@ return function(H)
   H.eq(fh:read("a"), "a\0b\r\nc\r\n", "byte for byte")
   fh:close()
 
+  -- a write-protected file stays as it is, although the folder would allow a rename onto it
+  local locked = root .. "/locked.md"
+  vim.fn.writefile({ "mine" }, locked)
+  vim.uv.fs_chmod(locked, 292) -- 0444
+  if vim.fn.filewritable(locked) == 0 then
+    local kept, kept_meta = disk.read(locked)
+    H.eq(disk.write(locked, { "other" }, kept_meta), false, "a write-protected file is refused")
+    H.eq(vim.fn.readfile(locked)[1], kept[1], "and keeps its text")
+  end
+  vim.uv.fs_chmod(locked, 420)
+
   if vim.fn.has("unix") == 1 then
     local script = root .. "/run.lua"
     vim.fn.writefile({

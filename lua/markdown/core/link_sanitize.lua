@@ -72,7 +72,13 @@ end
 --- markdown escape (`foo\(1\).md`): it belongs to the name, and a slash there breaks a link that works.
 ---@param target string
 ---@return string
-local function to_slashes(target) return (target:gsub("\\([^()%[%]<>_*`\\])", "/%1")) end
+local function to_slashes(target)
+  -- `\\server\share` is a network path, not an escaped backslash
+  target = target:gsub("^\\\\(%w)", "//%1")
+  -- `docs\_internal\x.md`: next to a backslash that can be no escape, the one in front of `_` is a separator too
+  if target:find("\\[%w.]") or target:find("^%.%.?\\_") then target = target:gsub("\\_", "/_") end
+  return (target:gsub("\\([^()%[%]<>_*`\\])", "/%1"))
+end
 
 --- Normalize a single link target.
 ---@param target string
@@ -102,7 +108,8 @@ end
 function M.sanitize_line(line)
   local changed = 0
   local code = link_scan.code_spans(line)
-  local new_line = line:gsub("()(%[.-%])(%b())", function(pos, prefix, paren)
+  local new_line = line:gsub("(%[.-%])()(%b())", function(prefix, pos, paren)
+    -- where the target starts decides: the match itself can start at the box of `- [ ] see` before a code span
     for _, span in ipairs(code) do
       if pos >= span[1] and pos <= span[2] then return nil end
     end

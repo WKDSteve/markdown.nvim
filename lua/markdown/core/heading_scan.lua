@@ -10,8 +10,6 @@ local api = vim.api
 
 -- `Mkdn.Heading` is declared in `markdown.@types`.
 
--- A fenced-code delimiter: 3+ backticks or tildes plus an optional info string.
--- `{3,}` is not a Lua-pattern quantifier, so three-or-more is spelled out.
 ---@internal
 ---@param line string?
 ---@return boolean

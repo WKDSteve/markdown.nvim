@@ -119,9 +119,17 @@ end
 --- Whether `line` can belong to the TOC block below its header: a blank line or a list item that links to an anchor.
 ---@internal
 ---@param line string
+---@param marker string  the configured one, which can be anything
 ---@return boolean
-local function is_toc_line(line)
-  return is_empty_line(line) or line:match("^%s*[-*+]%s+%[.*%]%(#.*%)%s*$") ~= nil
+local function is_toc_line(line, marker)
+  if is_empty_line(line) then return true end
+  local found = line:match("^%s*(%S+)%s+%[.*%]%(#.*%)%s*$")
+  return found ~= nil
+    and (
+      found == vim.trim(marker)
+      or found:match("^[-*+]$") ~= nil
+      or found:match("^%d+[.)]$") ~= nil
+    )
 end
 
 ---Inserts or refreshes the TOC block for `header_line`.
@@ -191,7 +199,7 @@ function M.update_markdown_toc(header_line, opts)
                 end
               end
               break
-            elseif not is_toc_line(lj) then
+            elseif not is_toc_line(lj, marker) then
               existing_end = j - 1
               break
             end
