@@ -121,6 +121,14 @@ local function ensure_proper_spacing(bufnr, toc_header_line, separator_line, tra
   end
 end
 
+--- Whether `line` can belong to the TOC block below its header: a blank line or a list item that links to an anchor.
+---@internal
+---@param line string
+---@return boolean
+local function is_toc_line(line)
+  return is_empty_line(line) or line:match("^%s*[-*+]%s+%[.*%]%(#.*%)%s*$") ~= nil
+end
+
 ---Inserts or refreshes the TOC block for `header_line`.
 ---@param header_line string?
 ---@param opts? { min_level?: integer, max_level?: integer, marker?: string, anchor_style?: string, anchor_separator?: string, scan_first?: integer, scan_last?: integer, no_frontmatter?: boolean, exclude?: { first: integer, last: integer }[] }
@@ -175,6 +183,8 @@ function M.update_markdown_toc(header_line, opts)
         for j = i + 1, scan_upper do
           local lj = vim.api.nvim_buf_get_lines(bufnr, j - 1, j, false)[1]
           if lj then
+            -- The block ends where its lines end. Without this a TOC whose closing `---` is missing reached to the
+            -- next `---` or the end of the file, and everything down to there was replaced.
             if lj:match("^%s*%-%-%-%s*$") then
               existing_end = j
               for k = j + 1, scan_upper do
@@ -186,7 +196,7 @@ function M.update_markdown_toc(header_line, opts)
                 end
               end
               break
-            elseif lj:match("^%s*#%s+") then
+            elseif not is_toc_line(lj) then
               existing_end = j - 1
               break
             end
@@ -200,19 +210,13 @@ function M.update_markdown_toc(header_line, opts)
 
   local toc_lines = {}
   local in_fence = false
-  local in_toc_block = false
   local seen_count = {}
-  local toc_header_pattern = "^%s*" .. vim.pesc(header_line) .. "%s*$"
   local scan_start = scan_lower
 
   for i = scan_start, scan_upper do
     local line = vim.api.nvim_buf_get_lines(bufnr, i - 1, i, false)[1] or ""
 
-    if line:match(toc_header_pattern) then
-      in_toc_block = true
-    elseif in_toc_block and line:match("^%s*%-%-%-%s*$") then
-      in_toc_block = false
-    end
+    local in_toc_block = existing_start and i >= existing_start and i <= existing_end
 
     if line:match(FENCE_LINE) then
       in_fence = not in_fence
