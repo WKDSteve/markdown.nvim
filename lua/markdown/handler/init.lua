@@ -198,6 +198,32 @@ function M.open_target(target)
   return open_file_in_current_window(resolved)
 end
 
+--- `open_target` for a target that is chosen later. A link picker stays open while another window is visited, so the
+--- window and buffer are remembered now: the target is resolved and opened there, and the focus stays where it is.
+--- An anchor or a file needs that window; when it is closed or shows another buffer, nothing is opened.
+---@return fun(target: string): boolean ok
+function M.target_opener()
+  local win, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
+  return function(target)
+    if target:match("^https?://") then return M.open_target(target) end
+    if not api.nvim_win_is_valid(win) or api.nvim_win_get_buf(win) ~= buf then
+      notify.warn(
+        "Not opened, the window of the link is closed or shows another buffer: " .. target
+      )
+      return false
+    end
+    if api.nvim_get_current_win() == win then return M.open_target(target) end
+    if not target:match("^#") then
+      local resolved = api.nvim_win_call(win, function() return resolve_target_path(target) end)
+      -- another program shows it, or a question comes first: neither belongs into `nvim_win_call`
+      if resolved and should_open_externally(resolved) then
+        return open_file_in_current_window(resolved)
+      end
+    end
+    return api.nvim_win_call(win, function() return M.open_target(target) end)
+  end
+end
+
 --- Handle the cursor/mouse action (open anchor/image/URL/file under cursor).
 --- `opts.silent`: suppress the final "nothing found" info notification —
 --- used for mouse-triggered invocations (double-click / ctrl-click), where a
@@ -291,11 +317,12 @@ function M.handle_cursor_action(opts)
     end
 
     local conf = cfg()
+    local open = M.target_opener()
     require("markdown.util.picker").select(links, {
       prompt = string.format("Links on line (%d)", #links),
       format = function(lk) return lk.display end,
       backend = (conf.links and conf.links.picker) or "hover_select",
-    }, function(lk) M.open_target(lk.target) end)
+    }, function(lk) open(lk.target) end)
     return
   end
 

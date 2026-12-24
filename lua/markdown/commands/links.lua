@@ -184,7 +184,8 @@ end
 ---@param links Mkdn.Link[]
 ---@param Picker table
 ---@param browse table
-local function do_show_snacks(links, Picker, browse)
+---@param open fun(target: string)
+local function do_show_snacks(links, Picker, browse, open)
   local items = {}
   for i, lk in ipairs(links) do
     items[i] = { text = format_item(lk), link = lk }
@@ -215,7 +216,7 @@ local function do_show_snacks(links, Picker, browse)
     end,
     confirm = function(picker, item)
       picker:close()
-      if item and item.link then require("markdown.handler").open_target(item.link.target) end
+      if item and item.link then open(item.link.target) end
     end,
     -- The overlay is attached to the terminal, not the picker window — left
     -- hanging until the next full repaint otherwise, same reasoning as
@@ -231,6 +232,7 @@ end
 local function do_show(argv)
   local cfg = require("markdown.config").get()
   local scope = argv[1] or "%"
+  local open = require("markdown.handler").target_opener()
 
   collect(scope, function(links)
     if #links == 0 then
@@ -253,7 +255,7 @@ local function do_show(argv)
       local Picker = snacks_picker()
       local browse = images_browse()
       if Picker and browse then
-        do_show_snacks(links, Picker, browse)
+        do_show_snacks(links, Picker, browse, open)
         return
       end
     end
@@ -263,7 +265,7 @@ local function do_show(argv)
       prompt = string.format("Markdown links (%d)", #links),
       format = format_item,
       backend = (cfg.links and cfg.links.picker) or "hover_select",
-    }, function(lk) require("markdown.handler").open_target(lk.target) end)
+    }, function(lk) open(lk.target) end)
   end)
 end
 
