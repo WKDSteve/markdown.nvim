@@ -2,12 +2,12 @@
 
 `:Markdown links show` (and anything else that needs to let you pick from a
 list of links) uses `links.picker` to decide what UI shows the list. Default
-is `hover_select` (lib.nvim's own float chooser — no extra dependency). A
+is `hover_select` (ui.nvim's float chooser, `ui.kit.select`). A
 requested backend whose plugin isn't installed falls back to
 `vim.ui.select` with a warning, so these are safe to set even before you've
 installed the corresponding plugin.
 
-## Default: lib.nvim's float chooser
+## Default: ui.nvim's float chooser
 
 ```lua
 require("markdown").setup({

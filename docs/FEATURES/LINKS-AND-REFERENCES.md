@@ -144,7 +144,7 @@ count may be incomplete.
 
 Both the reference scan and the dialog are asynchronous, so the buffer is
 re-read against the remembered line before anything is removed. Without
-lib.nvim there is no dialog, and without a dialog the key degrades to `dd`
+ui.nvim there is no dialog, and without a dialog the key degrades to `dd`
 rather than deleting a file unasked.
 
 `DD` shadows the built-in `D` for 'timeoutlen' in Markdown buffers; that is
