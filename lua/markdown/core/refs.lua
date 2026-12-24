@@ -193,7 +193,14 @@ function M.reconcile(bufnr, opts)
         break
       end
     end
-    if has_toc then pcall(function() require("markdown.commands.toc").update(header, {}) end) end
+    -- `toc.update` works on the current buffer, and the debounce of live mode can end in another one
+    if has_toc then
+      pcall(
+        api.nvim_buf_call,
+        bufnr,
+        function() require("markdown.commands.toc").update(header, {}) end
+      )
+    end
   end
 
   -- 5) Report orphans (recompute anchors post-rewrite for accuracy).
