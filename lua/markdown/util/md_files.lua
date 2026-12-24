@@ -11,6 +11,8 @@
 --- files it finds. The folder the walk starts in is never skipped, whatever its name: running it inside
 --- `node_modules/pkg` is a choice.
 
+local walker = require("lib.nvim.fs.collect_recursive")
+
 local M = {}
 
 ---Folders the walk does not enter (compared with the name of the folder, not the path). Version-control
@@ -34,20 +36,15 @@ M.SKIP_DIRS = {
 function M.collect(dir)
   dir = dir:gsub("[/\\]+$", "")
   if dir == "" then dir = "/" end
-  local result = {}
-  local ok, iter = pcall(vim.fs.dir, dir, {
-    depth = math.huge,
-    -- vim.fs.dir asks with the path below `dir` ("a/node_modules"); `false` is "do not go in"
-    skip = function(path) return not M.SKIP_DIRS[path:match("[^/\\]+$")] end,
-  })
-  if not ok then return result end
-  for name, kind in iter do
-    -- a link to a file is a file we can rewrite; a link to a directory is not walked by vim.fs.dir
-    if (kind == "file" or kind == "link") and name:lower():match("%.md$") then
-      local path = dir .. "/" .. name
-      if vim.fn.isdirectory(path) == 0 then result[#result + 1] = path end
-    end
-  end
+  if dir:match("^%a:$") then dir = dir .. "/" end -- `C:` alone is the current folder of that drive
+  -- Not `vim.fs.dir`: that puts the value of a variable for a `$NAME` in `dir`. A link to a file is a file we can
+  -- rewrite; a link to a directory is not walked.
+  local result = vim.tbl_filter(
+    function(path) return path:lower():match("%.md$") ~= nil end,
+    walker.files(dir, {
+      ignore = function(path, is_dir) return is_dir and M.SKIP_DIRS[path:match("[^/\\]+$")] == true end,
+    })
+  )
   table.sort(result, function(a, b) return a:lower() < b:lower() end)
   return result
 end
