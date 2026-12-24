@@ -79,6 +79,7 @@ local function unescape(s)
   s = s:gsub("\\textasciitilde%s*{}", "~")
   s = s:gsub("\\textasciicircum%s*{}", "^")
   s = s:gsub("%s*\\newline%s*", "<br>")
+  s = s:gsub("^{%[}", "[")
   s = s:gsub("\\(.)", function(ch) return UNESCAPE[ch] or ("\\" .. ch) end)
   return (s:gsub("\1", "\\"))
 end
@@ -241,6 +242,8 @@ function M.render(tbl)
     for c = 1, n do
       out[c] = esc(row[c] or "", tbl)
     end
+    -- behind the `\\\\` or rule of the line before, a `[` would start its optional argument
+    out[1] = (out[1] or ""):gsub("^%[", "{[}")
     return table.concat(out, " & ") .. " \\\\"
   end
   local out =
