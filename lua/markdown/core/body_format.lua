@@ -253,10 +253,8 @@ end
 ---@return integer|nil changed
 ---@return string|nil err
 function M.format_path(path, ops, opts)
-  local bufnr = vim.fn.bufnr(path)
-  if bufnr ~= -1 and api.nvim_buf_is_loaded(bufnr) then
-    return M.format_buffer(bufnr, ops, opts), nil
-  end
+  local bufnr = require("markdown.util.path").loaded_buffer(path)
+  if bufnr then return M.format_buffer(bufnr, ops, opts), nil end
   return M.format_file(path, ops, opts)
 end
 

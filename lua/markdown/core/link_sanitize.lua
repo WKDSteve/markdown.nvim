@@ -8,6 +8,7 @@
 --- Shared by `:Markdown links sanitize` and the save-time autocmd.
 local disk_lines = require("markdown.util.disk_lines")
 local link_scan = require("markdown.core.link_scan")
+local loaded_buffer = require("markdown.util.path").loaded_buffer
 
 local M = {}
 
@@ -184,8 +185,8 @@ end
 ---@return integer changed
 ---@return string? err  see `M.file`; a buffer-backed sanitize never errors.
 function M.path(path)
-  local bufnr = vim.fn.bufnr(path)
-  if bufnr ~= -1 and vim.api.nvim_buf_is_loaded(bufnr) then return M.buffer(bufnr) end
+  local bufnr = loaded_buffer(path)
+  if bufnr then return M.buffer(bufnr) end
   return M.file(path)
 end
 
