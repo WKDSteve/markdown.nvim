@@ -70,6 +70,18 @@ return function(H)
     eq(#asked, 0, "and is not asked about")
     eq(vim.fs.basename(vim.api.nvim_buf_get_name(0)), "run.sh")
 
+    -- a lib.nvim without the module: opened as before
+    opened = {}
+    local ASK = "lib.nvim.fs.open.ask_program"
+    local ask, preload = package.loaded[ASK], package.preload[ASK]
+    package.loaded[ASK] = nil
+    package.preload[ASK] = function() error("module '" .. ASK .. "' not found") end
+    local missing_ok = file.system_open(root .. "/tool.exe")
+    package.loaded[ASK], package.preload[ASK] = ask, preload
+    ok(missing_ok, "without the module it is opened")
+    eq(#asked, 0, "and nothing is asked")
+    eq(#opened, 1)
+
     uis, opened = {}, {}
     eq(file.system_open(root .. "/tool.exe"), false, "without a user interface it is refused")
     eq(#asked + #opened, 0)
