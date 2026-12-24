@@ -172,8 +172,7 @@ local function open_file_in_current_window(p)
     if is_pdf(p) then return file.open_pdf(p) end
     return file.system_open(p)
   end
-  -- not `vim.cmd("edit " .. name)`: a line break in a name would end the command there
-  vim.cmd.edit(vim.fn.fnameescape(p))
+  require("markdown.util.edit")(p)
   return true
 end
 

@@ -1671,6 +1671,7 @@ Sub-modules can be imported individually, e.g.: >
     util/
       notify.lua             vim.notify wrapper
       clipboard.lua          setreg("+") helper
+      edit.lua               :edit a file by its literal name
       ignore.lua             default directory ignore list
       picker.lua             hover_select / vim.ui.select / telescope / fzf abstraction
     core/

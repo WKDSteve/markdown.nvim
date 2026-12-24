@@ -68,7 +68,7 @@ end
 ---@param h Mkdn.Heading
 local function jump_to(h)
   vim.cmd("normal! m'")
-  if h.file then vim.cmd.edit(vim.fn.fnameescape(h.file)) end
+  if h.file then require("markdown.util.edit")(h.file) end
 
   -- The picked line number comes from a scan that may predate an edit, so clamp
   -- it: a stale lnum past the end would make nvim_win_set_cursor raise.
