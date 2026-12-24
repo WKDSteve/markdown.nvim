@@ -152,7 +152,7 @@ function M.open(item)
   if item.bufnr and vim.api.nvim_buf_is_valid(item.bufnr) then
     vim.api.nvim_set_current_buf(item.bufnr)
   elseif item.path and item.path ~= "" then
-    vim.cmd.edit(vim.fn.fnameescape(item.path))
+    require("markdown.util.edit")(item.path)
   end
   pcall(vim.api.nvim_win_set_cursor, 0, { item.start_line, 0 })
   vim.cmd("normal! zz")
