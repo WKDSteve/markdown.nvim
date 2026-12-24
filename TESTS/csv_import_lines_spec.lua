@@ -1,0 +1,22 @@
+-- TESTS/csv_import_lines_spec.lua -- CSV import: a quoted cell over several lines is one cell, and the CR of a CRLF
+-- file is not part of the last one.
+
+return function(H)
+  local from_csv = require("markdown.core.table_wrap").from_csv
+  ---@param lines string[]
+  ---@return string
+  local function parsed(lines)
+    return table.concat(
+      vim.tbl_map(function(r) return table.concat(r, "|") end, from_csv(lines)),
+      "/"
+    )
+  end
+  H.eq(parsed({ 'a,"x', 'y",c', "d,e,f" }), "a|x y|c/d|e|f", "one cell over two lines")
+  H.eq(parsed({ "a,b\r", "c,d\r" }), "a|b/c|d", "CRLF")
+  H.eq(parsed({ 'a,"x', "b,c" }), "a|x/b|c", "a quote that is never closed")
+  H.eq(
+    parsed({ '5" pipe,1', '6" pipe,2' }),
+    "5 pipe,1/6 pipe,2",
+    "a quote inside a cell does not join rows"
+  )
+end
