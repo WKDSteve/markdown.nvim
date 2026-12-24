@@ -34,4 +34,20 @@ function M.copy(text)
   return copied
 end
 
+---What the `+` register holds. Without a clipboard provider it is not asked: it would answer with nothing and leave
+---a line "clipboard: No provider", which reads as an empty clipboard.
+---@return string|nil text
+---@return string|nil err  why the clipboard cannot be read, one sentence without a full stop
+function M.read()
+  if vim.fn.has("clipboard") ~= 1 then
+    return nil, "the clipboard cannot be read, Neovim found no clipboard provider (:help clipboard)"
+  end
+  local ok, text = pcall(vim.fn.getreg, "+")
+  if not ok then return nil, "the clipboard cannot be read: " .. tostring(text) end
+  -- One-argument `getreg` answers with the string form; the `string[]` half
+  -- of its type needs the third argument, which this call does not pass.
+  ---@cast text string
+  return text
+end
+
 return M
