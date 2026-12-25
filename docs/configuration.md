@@ -298,6 +298,8 @@ require("markdown").setup({
     text_bold   = true,
     text_italic = false,
     width       = "block",
+    -- also: link = "<group>" (overrides every other field), marker_bold,
+    -- marker_italic, fg (fallback for an unset marker_fg)
   },
 
   -- Fenced-code / inline-code highlight override
@@ -305,6 +307,8 @@ require("markdown").setup({
     inline_base_hl = { "DiagnosticWarn", "Special", "Constant", "String" },
     inline_style   = { italic = false, bold = false },
     delimiter_hl   = "Comment",
+    -- also: enable_ts = false / enable_legacy = false leave the treesitter /
+    -- legacy `markdownCode*` groups alone
   },
 
   -- Treat a markdown-family fenced block as its own document scope

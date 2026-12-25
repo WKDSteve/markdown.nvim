@@ -154,6 +154,7 @@ local DEFAULTS = {
       strike = true, -- ~~strike~~
       comments = true, -- <!-- a comment on one line --> is dimmed
       math = true, -- $x$ and $$x$$ on one line: the dollars go, the formula is coloured
+      math_blocks = true, -- a `$$` ... `$$` block over several lines (needs `math`)
       footnotes = true, -- [^id] references and [^id]: definitions lose the brackets and the caret
     },
   },
