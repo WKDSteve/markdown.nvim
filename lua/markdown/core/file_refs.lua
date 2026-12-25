@@ -32,6 +32,7 @@
 
 local link_scan = require("markdown.core.link_scan")
 local path = require("markdown.util.path")
+local share = require("markdown.util.share")
 local globbable = require("lib.nvim.fs.globbable")
 local collect = require("lib.nvim.fs.collect_recursive")
 local executable = require("lib.nvim.cross.executable")
@@ -236,7 +237,7 @@ local function points_at(target, dir, is_wanted)
   local resolved, base_used, is_abs = path.resolve_traced(target, dir)
   if resolved and is_wanted(resolved) then return true, base_used, is_abs, nil end
   local file, fragment = target:match("^([^#]+)(#.*)$")
-  if not file or uv.fs_stat(resolved or "") then return false, nil, false, nil end
+  if not file or share.stat(resolved, dir) then return false, nil, false, nil end
   resolved, base_used, is_abs = path.resolve_traced(file, dir)
   return resolved ~= nil and is_wanted(resolved), base_used, is_abs, fragment
 end

@@ -42,6 +42,10 @@ function M.resolve(scope)
     local raw = vim.fn.expand("<cfile>")
     if raw == "" then return nil, "cfile: no filename under the cursor" end
     local path = require("markdown.util.path").resolve(raw)
+    -- the text of a document does not lead a command to another computer; a path typed as the scope does
+    if path and require("markdown.util.share").foreign(path) then
+      return nil, string.format("cfile: on another computer, give the path itself: %q", path)
+    end
     if not path or vim.fn.filereadable(path) == 0 then
       return nil, string.format("cfile: not a readable file: %q", raw)
     end

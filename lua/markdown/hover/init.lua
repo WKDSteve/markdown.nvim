@@ -161,6 +161,49 @@ function M.configure(hover_cfg)
   if h then h.setup(hover_cfg, "markdown") end
 end
 
+---@internal
+---@param target Hover.Target
+---@param yes? string  What the user agreed to when asked about another computer (`markdown.util.share`).
+---@return boolean handled
+local function open_full(target, yes)
+  if target.type == "markdown" then
+    require("markdown.commands.mdview").run({ target.path })
+    return true
+  elseif target.type == "anchor" then
+    -- In-page anchor: there is nowhere else to escalate to but a full render
+    -- of the current file itself.
+    require("markdown.commands.mdview").run({})
+    return true
+  elseif target.type == "image" then
+    local ok, zen = pcall(require, "images.zen")
+    if not ok or type(zen.open) ~= "function" then
+      notify.warn("escalate: images.nvim not available")
+      return false
+    end
+    zen.open(target.path)
+    return true
+  elseif target.type == "pdf" then
+    require("markdown.handler.file").open_pdf(target.path, yes)
+    return true
+  elseif target.type == "file" then
+    require("markdown.handler.file").system_open(target.path, yes)
+    return true
+  elseif target.type == "directory" then
+    require("markdown.util.ask_program").before(
+      target.path,
+      function() return require("markdown.util.platform").open(target.path) end,
+      yes
+    )
+    return true
+  elseif target.type == "url" then
+    require("markdown.util.platform").open(target.url or target.raw)
+    return true
+  else -- "missing"
+    notify.warn("escalate: " .. (target.reason or "target does not exist"))
+    return false
+  end
+end
+
 --- Open the *full* thing the target under the cursor points at, in whatever
 --- surface already owns that job: `mdview.nvim` for markdown, a full-screen
 --- `images.zen` window for a picture, the existing PDF/file/URL openers for
@@ -187,43 +230,23 @@ function M.escalate()
   end
 
   local source = api.nvim_buf_get_name(bufnr)
-  local target = require("hover.classify").classify(found.target, source ~= "" and source or nil)
+  local classify = require("hover.classify")
+  local path, share = require("markdown.util.path"), require("markdown.util.share")
 
-  if target.type == "markdown" then
-    require("markdown.commands.mdview").run({ target.path })
-    return true
-  elseif target.type == "anchor" then
-    -- In-page anchor: there is nowhere else to escalate to but a full render
-    -- of the current file itself.
-    require("markdown.commands.mdview").run({})
-    return true
-  elseif target.type == "image" then
-    local ok, zen = pcall(require, "images.zen")
-    if not ok or type(zen.open) ~= "function" then
-      notify.warn("escalate: images.nvim not available")
-      return false
-    end
-    zen.open(target.path)
-    return true
-  elseif target.type == "pdf" then
-    require("markdown.handler.file").open_pdf(target.path)
-    return true
-  elseif target.type == "file" then
-    require("markdown.handler.file").system_open(target.path)
-    return true
-  elseif target.type == "directory" then
-    require("markdown.util.ask_program").before(
-      target.path,
-      function() return require("markdown.util.platform").open(target.path) end
-    )
-    return true
-  elseif target.type == "url" then
-    require("markdown.util.platform").open(target.url or target.raw)
-    return true
-  else -- "missing"
-    notify.warn("escalate: " .. (target.reason or "target does not exist"))
-    return false
+  -- hover.nvim follows no path to a share that a document names, and that is right for a preview. This is a key: the
+  -- file opens, after a question when it is on another computer.
+  local resolved = path.resolve((found.target:gsub("(.)#.*$", "%1")))
+  if share.host(resolved) and type(classify.file) == "function" then
+    local anchor = found.target:match(".#(.*)$")
+    return share.ask(resolved, nil, function(yes)
+      local on_share = path.resolve((found.target:gsub("(.)#.*$", "%1")), yes) or resolved
+      return open_full(
+        classify.file(vim.fs.normalize(on_share, { expand_env = false }), found.target, anchor),
+        yes
+      )
+    end) ~= false
   end
+  return open_full(classify.classify(found.target, source ~= "" and source or nil))
 end
 
 return M

@@ -43,6 +43,8 @@ local function do_create(argv) require("markdown.commands.markdown_links").run(a
 local function resolve_against(target, base_dir)
   if target:match("^https?://") then return target end
   if target:match("^#") then return target end
+  -- `:p` would look at it; opening it asks first
+  if require("markdown.util.share").host(target) then return target end
   if target:match("^/") or target:match("^%a:[/\\]") then
     return vim.fn.fnamemodify(target, ":p")
   end
@@ -206,6 +208,10 @@ local function do_show_snacks(links, Picker, browse, open)
       local resolved = require("markdown.util.path").resolve(lk.target)
       if not resolved then
         ctx.preview:notify("Could not resolve: " .. lk.target, "warn")
+        return
+      end
+      if require("markdown.util.share").foreign(resolved) then
+        ctx.preview:notify("On another computer, not previewed", "info")
         return
       end
       local ok_guard, guard = pcall(require, "images.guard")

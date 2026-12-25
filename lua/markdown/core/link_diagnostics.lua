@@ -12,6 +12,7 @@ local M = {}
 M.namespace = vim.api.nvim_create_namespace("markdown_links")
 
 local uv = vim.uv or vim.loop
+local share = require("markdown.util.share")
 
 ---@internal
 ---@param target string
@@ -41,12 +42,13 @@ end
 ---@internal
 ---@param bufnr integer
 ---@param path string
----@return string
+---@return string path
+---@return string dir  The folder of the buffer.
 local function resolve_path(bufnr, path)
-  if path:match("^/") or path:match("^%a:[/\\]") then return path end
   local bufname = vim.api.nvim_buf_get_name(bufnr)
   local dir = bufname ~= "" and vim.fn.fnamemodify(bufname, ":p:h") or vim.fn.getcwd()
-  return dir .. "/" .. path
+  if path:match("^/") or path:match("^%a:[/\\]") or share.host(path) then return path, dir end
+  return dir .. "/" .. path, dir
 end
 
 --- Compute diagnostics for `bufnr` without touching `vim.diagnostic` (pure,
@@ -86,9 +88,12 @@ function M.collect(bufnr)
       elseif path and path ~= "" and not is_external(path) then
         -- a file may be called `a#b.md`, and `sp%20ace.md` is a link to `sp ace.md`
         local decode = require("markdown.util.path").percent_decode
+        local literal = require("markdown.util.path").literal
         local found = false
         for _, name in ipairs({ path, decode(path), lk.target }) do
-          found = found or uv.fs_stat(resolve_path(bufnr, name)) ~= nil
+          local full, dir = resolve_path(bufnr, name)
+          -- a file on another computer is not looked for, and so not called dead
+          found = found or share.foreign(literal(full), dir) ~= nil or uv.fs_stat(full) ~= nil
         end
         if not found then
           out[#out + 1] = {

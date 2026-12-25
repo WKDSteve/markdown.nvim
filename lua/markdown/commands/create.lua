@@ -8,10 +8,13 @@ local M = {}
 
 local uv = vim.uv or vim.loop
 local expand_path = require("lib.nvim.cross.fs.expand_path")
+local share = require("markdown.util.share")
 
 ---@param p string
 ---@return boolean
-local function is_absolute(p) return p:match("^/") ~= nil or p:match("^%a:[/\\]") ~= nil end
+local function is_absolute(p)
+  return p:match("^/") ~= nil or p:match("^%a:[/\\]") ~= nil or share.host(p) ~= nil
+end
 
 --- `target` as an absolute path, relative to the buffer dir. Its variables are left alone.
 ---@param target string
@@ -85,6 +88,21 @@ local function is_local_path(target)
   return true
 end
 
+--- Whether the target, as written or with its variables and escapes resolved, is on another computer.
+---@param target string
+---@param base_dir string
+---@return boolean
+local function leads_away(target, base_dir)
+  local util = require("markdown.util.path")
+  local dir = base_dir ~= "" and base_dir or nil
+  for _, t in ipairs({ target, expand_path(target) }) do
+    for _, spelled in ipairs({ t, util.percent_decode(t) }) do
+      if share.foreign(spelled, dir) then return true end
+    end
+  end
+  return false
+end
+
 ---@internal
 ---@param lines string[]
 ---@param base_dir string
@@ -92,13 +110,15 @@ end
 ---@param in_code boolean[]  per buffer line: inside a fenced code block
 local function do_fs(lines, base_dir, first, in_code)
   local scan = require("markdown.core.link_scan")
-  local created, existed, errors = {}, 0, {}
+  local created, existed, errors, foreign = {}, 0, {}, 0
   local seen = {}
 
   for i, line in ipairs(lines) do
     -- a link shown in a code block is an example, not a file somebody wants
     for _, lk in ipairs(in_code[first + i - 1] and {} or scan.from_line(line, i)) do
-      if lk.kind == "mdlink" and is_local_path(lk.target) then
+      if lk.kind == "mdlink" and leads_away(lk.target, base_dir) then
+        foreign = foreign + 1
+      elseif lk.kind == "mdlink" and is_local_path(lk.target) then
         local path = resolve(lk.target, base_dir)
         if not seen[path] then
           seen[path] = true
@@ -115,6 +135,9 @@ local function do_fs(lines, base_dir, first, in_code)
     end
   end
 
+  if foreign > 0 then
+    notify.warn(("create fs: %d link(s) to another computer left alone"):format(foreign))
+  end
   if #created == 0 and existed == 0 and #errors == 0 then
     notify.info("create fs: no local markdown-link paths found")
     return

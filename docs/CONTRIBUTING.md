@@ -95,7 +95,8 @@ it to a handler.
 2. Register the recognizer with the dispatcher rather than adding a branch to
    an existing handler.
 3. Resolve paths through `util/path.lua` — buffer directory first, then cwd,
-   Windows-safe — and open through `util/platform.lua`.
+   Windows-safe — and open through `util/platform.lua`. Before anything looks at
+   a path from a document, ask `util/share.lua` whether it is on another computer.
 4. If the target type can also be previewed, contribute it in
    `lua/markdown/hover/` too, so the hover and the action agree on what a link
    points at.

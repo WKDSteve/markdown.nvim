@@ -74,22 +74,28 @@ end
 local function is_url(target) return target and target:match("^https?://") ~= nil end
 
 local path = require("markdown.util.path")
+local share = require("markdown.util.share")
 
-local function resolve_target_to_path(target)
+---@param target string|nil
+---@param yes? string  What the user agreed to (`markdown.util.share`).
+---@return string|nil
+local function resolve_target_to_path(target, yes)
   if not target then return nil end
   if is_url(target) then return target end
-  return path.resolve(target)
+  return path.resolve(target, yes)
 end
 
+---@param file_path string
+---@param yes? string
 ---@return boolean|nil ok  nil while the user is asked whether the program may start
-local function open_with_system_viewer(file_path)
+local function open_with_system_viewer(file_path, yes)
   return require("markdown.util.ask_program").before(file_path, function()
     local ok, err = platform.open(file_path)
     if not ok and M.config.notify_on_error then
       notify.error("Failed to spawn viewer for: " .. tostring(err or file_path))
     end
     return ok
-  end)
+  end, yes)
 end
 
 --- Render `path` inside Neovim, falling back to the system viewer if the
@@ -97,14 +103,15 @@ end
 --- rather than reporting an error keeps `mi` doing something useful either
 --- way — the user asked to see the image, not to use a specific renderer.
 ---@param file_path string
+---@param yes? string
 ---@return boolean ok
-local function open_with_preview(file_path)
+local function open_with_preview(file_path, yes)
   local ok, err = require("lib.nvim.image_preview").preview(file_path)
   if ok then return true end
   if M.config.notify_on_error then
     notify.warn("In-Neovim preview failed (" .. tostring(err) .. "), using system viewer")
   end
-  return open_with_system_viewer(file_path) ~= false
+  return open_with_system_viewer(file_path, yes) ~= false
 end
 
 --- Open a resolved image. Mirrors `handler/file.lua`'s PDF path: if an
@@ -112,29 +119,35 @@ end
 --- to the system application with no prompt, since there is no alternative
 --- to choose between.
 ---@param file_path string
+---@param yes? string  What the user agreed to when asked about another computer (`markdown.util.share`).
 ---@return boolean ok
-function M.open_image(file_path)
+function M.open_image(file_path, yes)
+  if share.foreign(file_path, nil, yes) then
+    return share.ask(file_path, yes, function(agreed) return M.open_image(file_path, agreed) end)
+      ~= false
+  end
+
   -- A URL has no local file for a provider to read, so it always goes to the
   -- system handler (the browser), regardless of `preview`.
   if is_url(file_path) then return open_with_system_viewer(file_path) ~= false end
 
   local mode = M.config.preview or "ask"
-  if mode == "system" then return open_with_system_viewer(file_path) ~= false end
+  if mode == "system" then return open_with_system_viewer(file_path, yes) ~= false end
 
   if not require("lib.nvim.image_preview").available() then
-    return open_with_system_viewer(file_path) ~= false
+    return open_with_system_viewer(file_path, yes) ~= false
   end
 
-  if mode == "preview" then return open_with_preview(file_path) end
+  if mode == "preview" then return open_with_preview(file_path, yes) end
 
   require("markdown.util.picker").select(
     { "System app", "Preview in Neovim" },
     { prompt = "Open image with:" },
     function(choice)
       if choice == "Preview in Neovim" then
-        open_with_preview(file_path)
+        open_with_preview(file_path, yes)
       else
-        open_with_system_viewer(file_path)
+        open_with_system_viewer(file_path, yes)
       end
     end
   )
@@ -147,6 +160,10 @@ function M.extract(line) return extract_image_target_from_line(line) end
 
 function M.resolve(target) return resolve_target_to_path(target) end
 
+local open_target
+
+---@param line? string
+---@return boolean ok
 function M.open(line)
   line = line or api.nvim_get_current_line()
   local target = extract_image_target_from_line(line)
@@ -154,13 +171,24 @@ function M.open(line)
     if M.config.notify_on_error then notify.info("No image/link found under cursor") end
     return false
   end
+  return open_target(target)
+end
 
-  local resolved = resolve_target_to_path(target)
+---@param target string
+---@param yes? string
+---@return boolean ok
+function open_target(target, yes)
+  local resolved = resolve_target_to_path(target, yes)
   if not resolved or resolved == "" then
     if M.config.notify_on_error then
       notify.error("Could not resolve path: " .. tostring(target))
     end
     return false
+  end
+
+  if share.foreign(resolved, nil, yes) then
+    return share.ask(resolved, yes, function(agreed) return open_target(target, agreed) end)
+      ~= false
   end
 
   if not is_url(resolved) then
@@ -171,7 +199,7 @@ function M.open(line)
     end
   end
 
-  return M.open_image(resolved)
+  return M.open_image(resolved, yes)
 end
 
 return M
