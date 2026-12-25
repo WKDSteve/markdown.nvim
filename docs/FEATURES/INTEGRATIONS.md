@@ -87,7 +87,11 @@ prompts.
 - **Config:** `links.picker` — `"hover_select"` (default, ui.nvim's float
   chooser) | `"select"` (`vim.ui.select`) | `"telescope"` | `"fzf"`
   (`fzf-lua`). A requested backend whose plugin isn't installed falls back
-  to `vim.ui.select` with a warning.
+  to `vim.ui.select` with a warning. The last two are opened through
+  `lib.nvim.pick`; with pickers.nvim installed the list has its extras as well
+  (the hint at its cheatsheet, `<Esc>` twice to leave fzf). A lib.nvim without
+  `pick.serves` cannot open them: `vim.ui.select` answers, and a message says
+  so once.
 
 ## which-key
 
