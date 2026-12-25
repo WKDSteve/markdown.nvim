@@ -194,6 +194,7 @@ buffer-local.
 | `:Markdown export [pdf] [path]` | Delegates to pdfport.nvim's `create()` (optional host); default sub is `pdf` |
 | `:[range]Markdown copy [html\|plain\|raw]` | The buffer or the selected lines onto the clipboard: rich text (default), plain text with links as `text (url)`, or as they are |
 | `:Markdown gaps` | Check for skipped heading levels; offers to fix them |
+| `:Markdown format {op}... [scope=%\|cfile\|cwd\|PATH] [dry-run]` | Strip or normalize body text (`strip-bold`, `collapse-blank-lines`, …); see [commands.md](commands.md#markdown-format) |
 | `:Markdown headings format [emphasis=\|hashes=\|whitespace=\|punctuation=\|capitalize=]` | Normalize heading text (markers, whitespace, capitalization); range-aware |
 
 ## User commands — buffer-local
