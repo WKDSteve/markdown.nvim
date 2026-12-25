@@ -125,6 +125,11 @@ return {
     docs = L,
   },
   {
+    id = "markdown.hover",
+    title = "Hover: a float shows what a link points at, the section, the file, the folder, the picture, the page",
+    docs = "docs/hover.md",
+  },
+  {
     id = "markdown.links-create",
     title = "Create the files and folders the link targets of a range name",
     perf = "skip:no process: buffer text and files only",
