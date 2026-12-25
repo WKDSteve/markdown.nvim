@@ -125,10 +125,10 @@ On FileType events matching markdown / mdx / md, the plugin installs:
   * Buffer-local user commands (see |markdown.nvim-buf-commands|)
   * TableView keymaps and commands (see |markdown.nvim-tableview|)
 
-Already-open Markdown buffers are also covered: the plugin applies its
-editing keymaps and commands to every loaded buffer whose `filetype` matches.
-The TableView keymaps and commands and the fold options are installed with a
-buffer's next FileType event (`:set filetype=markdown`, `:edit`).
+Already-open Markdown buffers are covered too: `setup()` applies the same
+keymaps, commands (TableView included) and fold options to every loaded buffer
+whose `filetype` matches. Fold options are window options: a buffer no window
+shows gets them when one shows it next.
 
 ==============================================================================
 5. CONFIGURATION                                   *markdown.nvim-config*

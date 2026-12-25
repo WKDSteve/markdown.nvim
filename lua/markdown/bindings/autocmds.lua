@@ -96,6 +96,41 @@ local function keymaps() return require("markdown.bindings.keymaps") end
 ---@internal
 local function usrcmds() return require("markdown.bindings.usrcmds") end
 
+--- Fold options of a markdown buffer, on the current window.
+---@internal
+---@return nil
+local function set_fold_options()
+  vim.opt_local.foldmethod = "expr"
+  vim.opt_local.foldexpr = "v:lua.require'markdown.core.fold'.foldexpr(v:lnum)"
+  vim.opt_local.foldenable = true
+  vim.opt_local.foldlevel = 99
+  vim.opt_local.foldlevelstart = 99
+end
+
+--- The group of the fold options still owed to a buffer no window shows.
+local FOLD_PENDING_GROUP = "MarkdownNvimFoldPending"
+
+--- Fold options are window options: set them in every window that shows `bufnr`, or, for a
+--- hidden buffer, when a window shows it next (its FileType event does not come again).
+---@internal
+---@param bufnr integer
+---@param group integer
+---@return nil
+local function fold_loaded(bufnr, group)
+  local wins = vim.fn.win_findbuf(bufnr)
+  for _, win in ipairs(wins) do
+    api.nvim_win_call(win, set_fold_options)
+  end
+  if #wins == 0 then
+    autocmd.create("BufWinEnter", function() set_fold_options() end, {
+      group = group,
+      buffer = bufnr,
+      once = true,
+      desc = "[markdown.nvim] Set fold options for a buffer that was hidden at setup()",
+    })
+  end
+end
+
 ---@internal
 ---@param cfg Mkdn.Config
 local function apply_to_already_loaded(cfg)
@@ -105,6 +140,9 @@ local function apply_to_already_loaded(cfg)
     and require("markdown.config").feature_enabled("table")
   local native = (cfg.render or {}).enabled and require("markdown.config").feature_enabled("render")
   local hr_guard = require("markdown.config").feature_enabled("hr_completion_guard")
+  local tableview = require("markdown.config").feature_enabled("tableview")
+  local fold = cfg.enable_autocmds ~= false and require("markdown.config").feature_enabled("fold")
+  local fold_group = api.nvim_create_augroup(FOLD_PENDING_GROUP, { clear = true })
   for _, bufnr in ipairs(api.nvim_list_bufs()) do
     if api.nvim_buf_is_loaded(bufnr) and is_md(vim.bo[bufnr].filetype) then
       if truncate then pcall(require("markdown.core.table_truncate").enable, bufnr) end
@@ -112,10 +150,15 @@ local function apply_to_already_loaded(cfg)
       if native then pcall(require("markdown.core.render").enable, bufnr) end
       if hr_guard then pcall(require("markdown.core.hr_completion_guard").attach, bufnr) end
       local ok, err = pcall(function()
+        if tableview then
+          keymaps().apply_tableview(bufnr)
+          usrcmds().apply_tableview({ buf = bufnr })
+        end
         if cfg.enable_autocmds ~= false then
           keymaps().apply(bufnr)
           usrcmds().apply({ buf = bufnr })
         end
+        if fold then fold_loaded(bufnr, fold_group) end
       end)
       if not ok then
         notify.warn("Error applying to existing buffer " .. bufnr .. ": " .. tostring(err))
@@ -361,11 +404,7 @@ function M.setup(cfg)
 
     on_filetype("fold", "[markdown.nvim] Set fold options for markdown buffers", function()
       if not feat("fold") then return end
-      vim.opt_local.foldmethod = "expr"
-      vim.opt_local.foldexpr = "v:lua.require'markdown.core.fold'.foldexpr(v:lnum)"
-      vim.opt_local.foldenable = true
-      vim.opt_local.foldlevel = 99
-      vim.opt_local.foldlevelstart = 99
+      set_fold_options()
     end)
   end
 
