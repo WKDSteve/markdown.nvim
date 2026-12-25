@@ -532,6 +532,26 @@ local function degrade_invalid_scalars(cfg, issues)
     end
   end
 
+  -- ERR-22: these four have no default and reach `nvim_set_hl` as they are, which raises on a wrong type or an
+  -- unknown color name -- out of `setup()`, before any keymap or command exists. `false` means "unset".
+  local bq = cfg.blockquote_hl
+  if type(bq) == "table" then
+    local function drop_unless(key, good)
+      if bq[key] and not good(bq[key]) then
+        bad("blockquote_hl." .. key, bq[key], DEFAULTS.blockquote_hl[key])
+        bq[key] = nil
+      end
+    end
+    local function is_boolean(v) return type(v) == "boolean" end
+    drop_unless("link", function(v) return type(v) == "string" end)
+    drop_unless(
+      "fg",
+      function(v) return type(v) == "string" and vim.api.nvim_get_color_by_name(v) ~= -1 end
+    )
+    drop_unless("marker_bold", is_boolean)
+    drop_unless("marker_italic", is_boolean)
+  end
+
   if cfg.toc then
     if type(cfg.toc.min_level) ~= "number" then
       bad("toc.min_level", cfg.toc.min_level, DEFAULTS.toc.min_level)

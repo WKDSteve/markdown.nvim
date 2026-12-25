@@ -53,7 +53,7 @@
 ---@field text_bold boolean
 ---@field text_italic boolean
 ---@field link? string # Highlight group both the marker and the text link to (overrides every other field).
----@field fg? string # Fallback for `marker_fg` when that one is unset or false.
+---@field fg? string # Marker color when `marker_fg = false` (that one has a default, so `fg` alone changes nothing).
 ---@field marker_bold? boolean
 ---@field marker_italic? boolean
 ---@field text_bg? string # "dimm" (dimmed marker_fg), a hex color, or nil for no background.
