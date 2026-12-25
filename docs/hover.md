@@ -1,7 +1,9 @@
 # Link hover preview
 
-Rest the cursor on a markdown link — or on a path written as plain text —
-and a small float shows what it points at, whatever that is.
+A small float shows what a markdown link — or a path written as plain text —
+points at, whatever that is. For a **picture** or a **PDF** it opens by itself
+when the cursor rests there; for everything else ask with `:Hover show`
+([what opens by itself](#what-opens-by-itself)).
 
 > **Where this lives.** The framework itself is
 > [`hover.nvim`](https://github.com/WKDSteve/hover.nvim/blob/main/README.md),
@@ -49,6 +51,20 @@ See [the architecture doc](docs/architecture.md#modules) for details.
 That last row matters more than it looks. A hover that immediately says
 "this file isn't there" catches broken links while you write them, long
 before `:Markdown links check` runs.
+
+## What opens by itself
+
+hover.nvim's option `auto_hover` names the target types that open a float when
+the cursor rests on them. Its default is `{ "image", "pdf" }`. A markdown file,
+a section (`#anchor`), another file, a folder, a missing target and a web link
+wait for `:Hover show` (or a key of yours for it), which answers for every type.
+
+```lua
+hover = {
+  auto_hover = { "image", "pdf", "markdown", "anchor", "missing" }, -- these too
+  -- auto_hover = true,                                             -- everything
+}
+```
 
 ## Paths without link syntax
 
@@ -197,7 +213,8 @@ optional — without it a hover would be recomputed on every pointer motion.
 
 Two switches, both **off by default**, and for two different reasons.
 
-`url.hover` decides whether a link hovers at all. Off, because a markdown
+`url.hover` decides whether a web link hovers by itself; `auto_hover` has to
+contain `"url"` as well ([what opens by itself](#what-opens-by-itself)). Off, because a markdown
 document is largely made of links: with it on, resting the cursor almost
 anywhere in a paragraph opens a float, and the float lands over the sentence
 you were reading. On, the URL is parsed and shown broken into host, path and
