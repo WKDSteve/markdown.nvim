@@ -3,8 +3,9 @@
 | Command | Does |
 | --- | --- |
 | `:Markdown toc` | Generate or update the table of contents |
-| `:Markdown links` | Scan, list and open links in a picker; `create` makes the files they point at; dead links are flagged |
-| `:Markdown refs` | Sync reference-style link anchors |
+| `:Markdown links` | `show` lists and opens links in a picker, `check` flags dead ones, `create` writes links for a directory tree |
+| `:Markdown create fs` | Create the files and folders the local links point at |
+| `:Markdown refs` | Sync `#anchor` links and the TOC with renamed headings |
 | `:Markdown table` | GFM formatter, alignment, CSV import/export, linting, flavor conversion |
 | `:Markdown table render` | Show tables as a compact grid that fits the window, cells wrapped, re-laid-out on resize (display only) |
 | `:Markdown table list` | Every table of a scope in a picker, with a preview of the file or the formatted table |

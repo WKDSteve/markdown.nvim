@@ -84,6 +84,15 @@ on `BufWritePre`; `"live"` reconciles debounced after edits; `"off"` disables
 automatic runs). The manual commands work regardless. Live mode is debounced by
 `refs.debounce_ms` (default 2000 ms) to keep it off the hot path.
 
+## `:Markdown headings`
+
+```vim
+:Markdown headings format                " the buffer, or the lines of a range
+```
+
+Normalizes heading text without touching a level; options and defaults are in
+[keymaps.md](keymaps.md#heading-text-formatting).
+
 ## `:Markdown table`
 
 > **`:Markdown table` and `:TableView*` are the same surface.** Every
@@ -498,6 +507,8 @@ caveat.
 :MarkdownNvimUnderlineHeadings " underline every ATX heading's text with '=' (idempotent)
 
 :TableViewToggle             " toggle floating table preview at cursor
+:TableViewMarkdown           " the same, aligned Markdown style
+:TableViewBox                " the same, box-drawing style
 :TableViewSelect             " pick a table from the buffer
 :TableViewClose              " close floating preview
 :TableViewOpenBrowser        " export table as basic HTML and open in browser

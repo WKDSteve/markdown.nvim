@@ -125,8 +125,8 @@ remapping, if you prefer.
 | `toggle_bold_visual` | v | Toggle `**bold**` on selection |
 | `wrap_link_normal` | n | Wrap word under cursor in a Markdown link |
 | `wrap_link_visual` | v | Wrap selection in a Markdown link |
-| `prev_heading` | n, v, x | Previous H2+ heading |
-| `next_heading` | n, v, x | Next H2+ heading |
+| `prev_heading` | n, v, x | Previous heading or fence delimiter |
+| `next_heading` | n, v, x | Next heading or fence delimiter |
 | `prev_heading_level` | n | Previous heading of level `{count}` |
 | `next_heading_level` | n | Next heading of level `{count}` |
 | `fold_toggle` | n | Toggle fold under cursor |
@@ -152,6 +152,13 @@ remapping, if you prefer.
 | `heading_dec_format_visual` | v, x | Decrease heading level, selection, then format |
 | `heading_format_buffer` | n | Format every heading's text in the buffer (no level change) |
 | `table_format` | n | Format table at cursor (`:Markdown table format`) |
+| `table_next_cell` / `table_prev_cell` | n | Next / previous table cell |
+| `table_mode_toggle` | n | Toggle table mode (auto-format) |
+| `table_truncate_toggle` | n | Toggle table cell truncation |
+| `table_cell_popup` | n | Popup with the full table cell text |
+| `table_list` | n | The tables of the buffer in a picker |
+| `table_render_toggle` | n | Toggle table grid rendering |
+| `render_toggle` | n | Toggle native rendering and the table grid |
 
 ## User commands — `:Markdown`
 
@@ -166,7 +173,7 @@ buffer-local.
 | `:Markdown links sanitize [%\|cwd\|<file>]` | Normalize link-target paths (manual form of the on-save default) |
 | `:Markdown toc [level] [--sep\|--no-sep]` | Insert/refresh the TOC |
 | `:Markdown refs [sync\|check\|live [on\|off\|toggle]\|baseline]` | Sync `#anchor` links + TOC on heading rename |
-| `:Markdown table view [toggle\|markdown\|box\|select\|close\|browser\|browsernice] [scope]` | Render table preview; `scope=%\|cwd\|<path>` or an off-table cursor = every matching table, stacked |
+| `:Markdown table view [toggle\|markdown\|box\|select\|list\|close\|browser\|browsernice] [scope]` | Render table preview; `scope=%\|cwd\|<path>` or an off-table cursor = every matching table, stacked |
 | `:Markdown table format [options]` | GFM table formatter at cursor/in scope |
 | `:Markdown table new [cols] [rows]` | Insert an empty GFM table template |
 | `:Markdown table mode [on\|off\|toggle]` | Per-buffer table auto-format (vim-table-mode style) |
@@ -234,7 +241,7 @@ Created per markdown buffer by the `usrcmds` handler of the `MarkdownNvimFileTyp
 
 | event | group | pattern | desc |
 | --- | --- | --- | --- |
-| `FileType` | `MarkdownNvimFileType` | markdown/mdx/md/markdown.* | **One autocmd, five handlers** (a `lib.nvim` dispatcher, `bindings/autocmds.lua`): keymaps (`keymaps`, if `enable_autocmds`), user commands (`usrcmds`, if `enable_autocmds`), `foldmethod=expr` + fold options (`fold`, if `enable_autocmds` and feature `fold`), TableView maps + commands (`tableview`, feature `tableview`), refs baseline (`refs`, when `refs.mode` is `save` or `live`). Each is gated separately, and a second `setup()` removes the handler of a feature that is now off. |
+| `FileType` | `MarkdownNvimFileType` | markdown/mdx/md/markdown.* | **One autocmd, five handlers** (a `lib.nvim` dispatcher, `bindings/autocmds.lua`): keymaps (`keymaps`, if `enable_autocmds`), user commands (`usrcmds`, if `enable_autocmds`), `foldmethod=expr` + fold options (`fold`, if `enable_autocmds` and feature `fold`), TableView maps + commands (`tableview`, feature `tableview`), refs baseline (`refs`, when `refs.mode` is `save` or `live`). Each is gated separately. |
 | `BufWritePre`\*, `TextChanged`+`TextChangedI`\*, `BufWipeout` | `MarkdownNvimRefs` | `*.md`/`*.markdown`/`*.mdx` for the write/wipeout hooks, markdown/mdx/md/markdown.* for the live one | refs sync per `config.refs.mode` (`off`/`save`/`live`, default `save`): reconcile on `BufWritePre` (\*save mode) or debounced `TextChanged`/`TextChangedI` (\*live mode), teardown on `BufWipeout`. The baseline on `FileType` is the `refs` handler above. |
 | `BufWritePost` | `MarkdownNvimLinkDiagnostics` | `*.md`, `*.markdown`, `*.mdx` | Link diagnostics check on save (`config.links.diagnostics.mode == "save"`, default `off`) |
 | `BufWritePre` | `MarkdownNvimLinksSanitize` | `*.md`, `*.markdown`, `*.mdx` | Normalize link targets on save (`config.links.sanitize_on_save`, default **on**) |

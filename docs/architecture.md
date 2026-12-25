@@ -14,6 +14,14 @@ lua/markdown/
     clipboard.lua          setreg("+") helper
     ignore.lua             default directory ignore list
     picker.lua             hover_select / vim.ui.select abstraction
+    scope.lua              shared scope= vocabulary of the subcommands
+    fence.lua              fenced code block detection
+    disk_lines.lua         read/write a file as lines without losing how it was stored
+    share.lua              links that lead to another computer
+    ask_program.lua        question before the system runs a program a text names
+    asked.lua              the window a list or question was opened in
+    view_track.lua         keep window views still while lines are edited
+    progress.lua           progress for operations over many files
     path.lua               link target -> filesystem path (buffer dir, then cwd; Windows-safe)
     platform.lua           cross-platform "open with system default app" (per-OS chain of openers, exit-code watch, rotation on a repeated request, attempt log)
     md_files.lua           collect every *.md file under a directory, recursively
@@ -38,9 +46,24 @@ lua/markdown/
     table_fmt.lua          GFM table formatter (self-contained)
     table_mode.lua         auto-format mode, tableize, cell motions
     table_wrap.lua         width-limited wrapping, unwrap, lint, CSV, hooks (:MDTable*)
+    table_render.lua       display-only table grid fitted to the window
+    table_truncate.lua     display-only truncation of over-wide cells
+    table_popup.lua        popup with the full text of a table cell
+    render.lua             native in-buffer rendering
+    checkbox.lua           find and step task-list checkboxes
+    heading_format.lua     normalize heading text
+    body_format.lua        :Markdown format
+    emphasis.lua           marker stripping for emphasis
+    inline_segment.lua     split a line into plain and protected segments
+    conceal_guard.lua      raise conceallevel and restore it
+    hr_completion_guard.lua  no completion menu on a thematic break
     slug.lua               shared GFM slug + anchor map (toc + refs)
     headline_spacing/
       init.lua             ensure blank-dash-blank between H2+ sections (+ final closer)
+  tables/
+    registry.lua           find and write tables in the formats of formats/
+    slice.lua              cut fixed-width rows into cells
+    formats/               gfm, org, box, grid, psql, rst, wiki, asciidoc, latex, html, csv, tsv, json
   scope/
     init.lua               resolve the document scope (whole buffer vs. fenced sub-block) an op acts on
     builtin.lua            fallback fenced-block scanner, used when color_my_ascii isn't installed
@@ -80,7 +103,12 @@ lua/markdown/
     menu.lua               context-aware context-menu entries (opt-in, host composes them)
   commands/
     init.lua               :Markdown dispatcher + nested completion
-    links.lua              :Markdown links show|create
+    links.lua              :Markdown links show|create|check|sanitize
+    copy.lua               :Markdown copy html|plain|raw
+    format.lua             :Markdown format
+    headings.lua           :Markdown headings format
+    table_list.lua         :Markdown table list
+    table_convert.lua      :Markdown table convert
     list.lua               :Markdown list headings (picker + jump)
     markdown_links.lua     directory-to-link generator (links create)
     toc.lua                :Markdown toc (TOC + separators)
