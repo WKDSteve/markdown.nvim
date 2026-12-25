@@ -59,12 +59,15 @@ function M.check()
   local cfg = config.get()
 
   local picker = cfg.links and cfg.links.picker
-  if picker == "hover_select" or picker == "select" then
+  if vim.list_contains({ "hover_select", "select", "telescope", "fzf" }, picker) then
     info("links picker: " .. picker)
   else
-    warn(('links.picker is %q — expected "hover_select" or "select"'):format(tostring(picker)), {
-      'Set links.picker to "hover_select" or "select" in setup()',
-    })
+    warn(
+      ('links.picker is %q — expected "hover_select", "select", "telescope" or "fzf"'):format(
+        tostring(picker)
+      ),
+      { "Set links.picker to one of them in setup()" }
+    )
   end
   info("links sanitize_on_save: " .. tostring(not cfg.links or cfg.links.sanitize_on_save ~= false))
 
