@@ -280,12 +280,20 @@ local function sanitize_level(raw, allowed, path, issues)
 end
 
 ---@internal
---- Whether `nvim_set_hl` takes `v` as a color: a name, "#rrggbb", "NONE" or an RGB number. Asking Neovim itself
---- (on a namespace nothing displays) cannot reject a value that works there.
+--- The names Neovim resolves against `Normal`. `nvim_set_hl` raises on them while `Normal` lacks that color (a
+--- transparent colorscheme), so whether they work changes with the colorscheme: hl_groups/blockquote.lua resolves them.
+local NORMAL_COLORS = { fg = true, bg = true, foreground = true, background = true }
+
+---@internal
+--- Whether `v` is a color: a name, "#rrggbb", "NONE" or an RGB number. A name is checked by Neovim itself (on a
+--- namespace nothing displays), a number here: `nvim_set_hl` takes any integer and shows a wrong color for one out of
+--- range. -1 is its own "NONE".
 ---@param v any
 ---@return boolean
 local function is_color(v)
-  if type(v) ~= "string" and type(v) ~= "number" then return false end
+  if type(v) == "number" then return v >= -1 and v <= 0xFFFFFF and v == math.floor(v) end
+  if type(v) ~= "string" then return false end
+  if NORMAL_COLORS[v:lower()] then return true end
   local ns = vim.api.nvim_create_namespace("MarkdownNvimColorProbe")
   return (pcall(vim.api.nvim_set_hl, ns, "MarkdownNvimColorProbe", { fg = v }))
 end
@@ -556,7 +564,7 @@ local function degrade_invalid_scalars(cfg, issues)
     end
     local function is_boolean(v) return type(v) == "boolean" end
     drop_unless("link", function(v) return type(v) == "string" end)
-    drop_unless("fg", function(v) return type(v) == "string" and is_color(v) end)
+    drop_unless("fg", is_color)
     drop_unless("marker_bold", is_boolean)
     drop_unless("marker_italic", is_boolean)
     drop_unless("marker_fg", is_color)

@@ -302,8 +302,9 @@ require("markdown").setup({
   -- "dimm" (the default) gives the whole quoted line a VS Code-style
   -- background — 20% of marker_fg mixed toward black, filled as far as
   -- `width` says (below) — set to a color to override, or to false for no
-  -- background. A color is a name, "#rrggbb", "NONE" or an RGB number; a wrong
-  -- type or an unknown color is reported and replaced by the default.
+  -- background. A color is a name ("bg"/"fg" = those of Normal), "#rrggbb",
+  -- "NONE" or an RGB number; a wrong type or an unknown color is
+  -- reported and replaced by the default.
   -- width: "block" (default) = as wide as the widest line of the contiguous
   -- `>` block, "line" = only behind each line's own text, "window" = to the
   -- window edge, <n> = at least n display columns.

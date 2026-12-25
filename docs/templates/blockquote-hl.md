@@ -3,8 +3,8 @@
 By default, a Markdown blockquote line (`> like this`) gets **VS Code-style
 coloring**: the `>` marker and the quoted text are colored a fixed green
 (`#6A9955` / `#7EE787`, independent of your colorscheme), and the whole line
-gets a dimmed green background stretching to the window edge — not just
-behind the text characters.
+gets a dimmed green background as wide as the widest line of the quote
+(`width = "window"` stretches it to the window edge).
 
 If that's not what you want, everything below is opt-in/opt-out via
 `blockquote_hl` in `setup()`. See [docs/configuration.md](../configuration.md)

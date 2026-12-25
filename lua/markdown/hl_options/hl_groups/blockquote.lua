@@ -117,15 +117,24 @@ local function block_width(bufnr, row)
   return width
 end
 
+--- "fg"/"bg" name the colors of `Normal`, and `nvim_set_hl` raises on them while `Normal` has none (a transparent
+--- colorscheme, possibly loaded long after setup()): nothing to paint then.
+---@param color string|integer
+---@return string|integer
+local function resolve_color(color)
+  if type(color) == "string" and vim.api.nvim_get_color_by_name(color) < 0 then return "NONE" end
+  return color
+end
+
 local function set_hl(hl)
-  local marker_fg = hl.marker_fg or hl.fg or theme_marker_fg()
+  local marker_fg = resolve_color(hl.marker_fg or hl.fg or theme_marker_fg())
   state.width = normalize_width(hl.width)
 
   local text_bg = nil
   if hl.text_bg == "dimm" then
     text_bg = dim_bg(marker_fg)
   elseif hl.text_bg then
-    text_bg = hl.text_bg
+    text_bg = resolve_color(hl.text_bg)
   end
 
   if hl.link then
@@ -141,7 +150,7 @@ local function set_hl(hl)
   })
 
   vim.api.nvim_set_hl(0, GROUP_TEXT, {
-    fg = hl.text_fg or theme_text_fg(),
+    fg = resolve_color(hl.text_fg or theme_text_fg()),
     bg = text_bg,
     italic = hl.text_italic or false,
     bold = hl.text_bold or false,

@@ -425,8 +425,9 @@ re-derived on every |ColorScheme| event.
 mixing 20% of its color toward black, filled as far as `width` says.
 `text_bg = false` draws no background.
 
-A color is a name (`"Red"`), `"#rrggbb"`, `"NONE"` or an RGB number. A value of
-the wrong type or an unknown color is reported and replaced by the default.
+A color is a name (`"Red"`; `"fg"` / `"bg"` are the colors of |hl-Normal|),
+`"#rrggbb"`, `"NONE"` or an RGB number. A value of the wrong type or an
+unknown color is reported and replaced by the default.
 
 DON'T WANT THIS?                          *markdown.nvim-config-blockquote-off*
 This VS Code-style coloring (green marker/text + dimmed whole-line
