@@ -57,16 +57,14 @@ return function(H)
 
   local bq = require("markdown.hl_options.hl_groups.blockquote")
   local function hl(name) return vim.api.nvim_get_hl(0, { name = name, link = true }) end
-  bq.apply(
-    setup({
-      blockquote_hl = {
-        marker_fg = false,
-        fg = "#123456",
-        marker_bold = true,
-        marker_italic = true,
-      },
-    })
-  )
+  bq.apply(setup({
+    blockquote_hl = {
+      marker_fg = false,
+      fg = "#123456",
+      marker_bold = true,
+      marker_italic = true,
+    },
+  }))
   local marker = hl("MarkdownBlockquoteMarker")
   eq(marker.fg, 0x123456, "blockquote_hl.fg")
   eq(marker.bold, true, "blockquote_hl.marker_bold")
@@ -74,6 +72,22 @@ return function(H)
   bq.apply(setup({ blockquote_hl = { link = "Comment" } }))
   eq(hl("MarkdownBlockquoteMarker").link, "Comment", "blockquote_hl.link (marker)")
   eq(hl("MarkdownBlockquoteText").link, "Comment", "blockquote_hl.link (text)")
+  -- a wrong type or an unknown color is reported and dropped: `nvim_set_hl` would raise out of setup()
+  for key, wrong in pairs({ link = true, fg = 0x123456, marker_bold = "yes", marker_italic = {} }) do
+    config.setup({ blockquote_hl = { marker_fg = false, [key] = wrong } })
+    eq(#config.issues(), 1, "blockquote_hl." .. key .. ": wrong type is reported")
+    eq(config.get().blockquote_hl[key], nil, "blockquote_hl." .. key .. ": and dropped")
+    bq.apply(config.get())
+  end
+  config.setup({ blockquote_hl = { marker_fg = false, fg = "nocolor" } })
+  eq(#config.issues(), 1, "blockquote_hl.fg: an unknown color name is reported")
+  bq.apply(config.get())
+  bq.apply(setup({ blockquote_hl = { marker_fg = false, fg = "Red", link = false } }))
+  eq(
+    hl("MarkdownBlockquoteMarker").fg,
+    0xff0000,
+    "blockquote_hl.fg: a color name; link = false is unset"
+  )
   bq.apply(setup({}))
 
   local fix = setup({ fenced_fix = { enable_ts = false, enable_legacy = false } }).fenced_fix

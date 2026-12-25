@@ -299,7 +299,8 @@ require("markdown").setup({
     text_italic = false,
     width       = "block",
     -- also: link = "<group>" (overrides every other field), marker_bold,
-    -- marker_italic, fg (fallback for an unset marker_fg)
+    -- marker_italic, fg (the marker color with marker_fg = false; no effect
+    -- while marker_fg is a color, which it is by default)
   },
 
   -- Fenced-code / inline-code highlight override

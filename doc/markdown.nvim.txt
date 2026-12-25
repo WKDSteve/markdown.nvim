@@ -382,6 +382,8 @@ GitHub-only, not duplicated into this helpfile.
     text_italic = false,
     width       = "block",    -- "block" | "line" | "window" | <columns>
     -- link     = nil  or a highlight group name (overrides all other fields)
+    -- marker_bold, marker_italic = true  style of the > token
+    -- fg       = nil  or the marker color used with marker_fg = false
   },
 <
 Two separate highlight groups are created:
@@ -430,6 +432,8 @@ examples) are in the repo under `docs/templates/blockquote-hl.md`.
     inline_base_hl = { "DiagnosticWarn", "Special", "Constant", "String" },
     inline_style   = { italic = false, bold = false },
     delimiter_hl   = "Comment",
+    -- enable_ts     = false  leaves the treesitter groups alone
+    -- enable_legacy = false  leaves the legacy `markdownCode*` groups alone
   },
 <
 `inline_base_hl`
