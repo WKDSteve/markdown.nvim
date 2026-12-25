@@ -182,3 +182,9 @@ Create `<name>_spec.lua` returning `function(H) … end` (use `H.eq` / `H.ok` /
   without them (CI) both are reported as `n/a  <reason>`, never as green.
 * `TESTS/sheets/table-two-windows.sheet.lua`: one buffer in two windows of different width.
 * `TESTS/sheets/table-truncate-motion.sheet.lua`: cursor motion over cut cells and back after insert mode.
+
+## The data of the machine
+
+`minimal_init.lua` loads `isolate.lua`: a spec sees none of the variables that name data, git has none of its
+pointers and reads no global or system config, the home folder is an empty one on Windows, and `stdpath()` points
+into a throwaway folder outside a child editor of testing.nvim. `isolation_spec.lua` proves it with a decoy folder.
