@@ -159,6 +159,7 @@ local DEFAULTS = {
   },
 
   table = {
+    -- For columns without alignment colons (`:-:`) in the separator row; a column with colons keeps them.
     header_align = "left", -- "left" | "center" | "right"
     entry_align = "left",
     -- Per-column alignment overrides applied on every format. Unset by

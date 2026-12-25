@@ -20,6 +20,9 @@ round-trip.
   [commands.md](../commands.md#markdown-table))
 - **Keymap:** `<leader>mtf` (format the table at the cursor — the
   argument-less `:Markdown table format`), id `table_format`
+- **Alignment:** the colons of the separator row (`:--`, `:-:`, `--:`) stay and
+  decide, unless the call names an alignment or `col_overrides` the column; the
+  configured `header_align` / `entry_align` are for columns without colons
 - **Config:** `table.header_align`, `table.entry_align`, `table.col_overrides`
   (per-column `align`, and — via `table_wrap`, below — `max`/`min`)
 - Also exports its parse/format primitives (`parse_all_tables`,

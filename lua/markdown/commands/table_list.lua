@@ -54,7 +54,7 @@ end
 ---@return string[]
 local function table_only(lines, style)
   if style == "markdown" then
-    local out = require("lib.nvim.markdown.table").format_lines(lines)
+    local out = require("markdown.core.table_fmt").format_lines(lines)
     return out
   end
   return require("markdown.core.table_render").to_lines(lines)

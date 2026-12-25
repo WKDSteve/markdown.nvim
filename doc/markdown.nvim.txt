@@ -531,6 +531,8 @@ overrides (in addition to the legacy bare-number shorthand for `max=N`).
 <
 Defaults for `:Markdown table format` (see |:Markdown-table|); explicit
 command args (`header=`, `cell=`, `skip=`) always override these per call.
+`header_align` and `entry_align` are for columns without alignment colons in
+the separator row; `col_overrides` names a column and counts there, too.
 `col_overrides[].col` may be a 1-based column index or a header-cell name
 (case-insensitive); it also accepts `max`/`min` for width-limited wrapping
 (see below).
@@ -1137,6 +1139,9 @@ is deleted.
   given scope): pad columns to equal width and normalize separator rows.
   Defaults for alignment/column-overrides come from `config.table` (see
   |markdown.nvim-config-table|) when the command args don't set them.
+  A column with alignment colons (`:--`, `:-:`, `--:`) keeps them, and its
+  cells follow them, unless the call names an alignment (left|center|right,
+  `header=`, `cell=`).
 
 :Markdown table new [cols] [rows]
 
@@ -1488,7 +1493,8 @@ sign (virtual text only; the buffer text stays clean GFM).
   `inc`/`dec` rather than the roadmap note's original `Col+`/`Col-`.)
 
 :MDTableAlign {cycle|left|center|right}
-  Cycle (or set) the alignment of the column under the cursor.
+  Cycle (or set) the alignment of the column under the cursor. It is written
+  into the separator row (`:-:`), and the other columns keep theirs.
 
 :MDTableFlavor {github|loose}
   `github`: strict GFM -- minimum 3-dash separator, spaced style. `loose`:

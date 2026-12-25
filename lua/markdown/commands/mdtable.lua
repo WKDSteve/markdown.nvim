@@ -105,8 +105,8 @@ function M.resolve_wrap_opts(bufnr, table_start, overrides, lines)
   local col_overrides = vim.list_slice(cfg.col_overrides or {})
   vim.list_extend(col_overrides, (overrides and overrides.col_overrides) or {})
   opts.col_overrides = #col_overrides > 0 and col_overrides or nil
-  opts.header_align = opts.header_align or cfg.header_align
-  opts.entry_align = opts.entry_align or cfg.entry_align
+  -- Kept apart from what the call names: a default gives way to the colons a column has.
+  opts.default_align = { header = cfg.header_align, entry = cfg.entry_align }
   return opts
 end
 
@@ -406,8 +406,7 @@ end
 ---@param opts table
 local function apply_unwrap(bufnr, parsed, opts)
   local merged = table_wrap.unwrap_rows(parsed.rows, opts.join or " ", parsed.col_count)
-  local merged_parsed =
-    { rows = merged, col_count = parsed.col_count, separator_style = parsed.separator_style }
+  local merged_parsed = vim.tbl_extend("force", parsed, { rows = merged })
   -- No wrapping on the write-back: natural widths only.
   local flat_opts = vim.tbl_extend("force", opts, { auto = false, min = 1 })
   flat_opts.max, flat_opts.win_width = nil, nil
@@ -560,9 +559,13 @@ function M.reflow_header(bufnr)
   for ci = 1, parsed.col_count do
     cells[ci] = parsed.rows[1][ci] or ""
   end
-  out[1] = table_fmt.format_row(cells, colplan.widths, opts.header_align or "left", {})
-  out[#out + 1] =
-    table_fmt.gen_separator(colplan.widths, opts.separator_style or parsed.separator_style)
+  local align = table_fmt.column_alignment(parsed, opts)
+  local style = opts.separator_style or parsed.separator_style
+  for ci, w in ipairs(colplan.widths) do
+    colplan.widths[ci] = math.max(w, table_fmt.mark_width(align.marks[ci], style))
+  end
+  out[1] = table_fmt.format_row(cells, colplan.widths, "left", align.header)
+  out[2] = table_fmt.gen_separator(colplan.widths, style, align.marks)
 
   api.nvim_buf_set_lines(bufnr, parsed.start_line - 1, parsed.start_line + 1, false, out)
   notify.info("Reflowed header")
@@ -824,7 +827,8 @@ end
 
 local ALIGN_CYCLE = { left = "center", center = "right", right = "left" }
 
----`:MDTableAlign cycle|left|center|right` for the column under the cursor.
+---`:MDTableAlign cycle|left|center|right` for the column under the cursor. The alignment is written into the
+---delimiter row (`:-:`), so the next format keeps it; the other columns keep theirs.
 ---@param bufnr integer?
 ---@param mode "cycle"|"left"|"center"|"right"
 function M.align_cycle(bufnr, mode)
@@ -837,16 +841,14 @@ function M.align_cycle(bufnr, mode)
   local cursor = api.nvim_win_get_cursor(0)
   local col_index = column_at(bufnr, cursor[1], cursor[2], parsed.col_count)
 
-  local key = "mdtable_align_" .. col_index
   local configured = (require("markdown.config").get().table or {}).entry_align
-  local current = (vim.b[bufnr] and vim.b[bufnr][key]) or configured or "left"
+  local current = (parsed.marks or {})[col_index] or configured or "left"
   local next_align = (mode == "left" or mode == "center" or mode == "right") and mode
     or (ALIGN_CYCLE[current] or "left")
-  vim.b[bufnr][key] = next_align
 
   local ok, err = table_fmt.format_table_at_cursor(
     bufnr,
-    { col_overrides = { { col = col_index, align = next_align } } }
+    { col_overrides = { { col = col_index, align = next_align, mark = true } } }
   )
   if ok then
     notify.info(string.format("Column %d alignment: %s", col_index, next_align))

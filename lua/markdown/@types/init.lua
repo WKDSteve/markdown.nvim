@@ -95,6 +95,8 @@
 
 ---@class Mkdn.TableColOverride
 ---@field col integer|string # 1-based column index, or a header-cell name (case-insensitive).
+---@field skip? boolean # Of a call (`skip=`): leave the column out of the alignment the call names.
+---@field mark? boolean # Of a call (`:MDTableAlign`): write the alignment into the separator row.
 ---@field align? Mkdn.TableAlign
 ---@field max? integer # Width-limited wrapping: per-column max width override.
 ---@field min? integer # Width-limited wrapping: per-column min width override.

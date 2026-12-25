@@ -179,7 +179,7 @@ local function create_mdtable_commands(bufnr)
 
   composer.verb("MDTableAlign", {
     buffer = bufnr,
-    desc = "[markdown.nvim] Cycle (or set) the alignment of the column under the cursor",
+    desc = "[markdown.nvim] Cycle (or set) the alignment of the column under the cursor, in the separator row",
     routes = {
       {
         path = {},
