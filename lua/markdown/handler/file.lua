@@ -117,10 +117,13 @@ function M.system_open(p, yes) return open_with_system_viewer(p, yes) ~= false e
 --- application directly (no prompt, since there is no in-nvim alternative).
 ---@param p string
 ---@param yes? string
+---@param here? Mkdn.Asked  The window for pdfport's buffer; default: the current one, now
 ---@return boolean ok
-function M.open_pdf(p, yes)
+function M.open_pdf(p, yes, here)
+  local asked = require("markdown.util.asked")
+  here = here or asked.here()
   if share.foreign(p, nil, yes) then
-    return share.ask(p, yes, function(agreed) return M.open_pdf(p, agreed) end) ~= false
+    return share.ask(p, yes, function(agreed) return M.open_pdf(p, agreed, here) end) ~= false
   end
   local ok_pdfport = pcall(require, "pdfport")
   if not ok_pdfport then return M.system_open(p, yes) end
@@ -130,6 +133,9 @@ function M.open_pdf(p, yes)
     { prompt = "Open PDF with:" },
     function(choice)
       if choice == "pdfport (new buffer)" then
+        if not asked.still(here, p) then return end
+        -- pdfport may take a while and then uses the current window: the focus goes along
+        vim.api.nvim_set_current_win(here.win)
         require("pdfport").open({ path = p, mode = "buffer" })
       else
         open_with_system_viewer(p, yes)

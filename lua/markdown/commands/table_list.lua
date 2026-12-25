@@ -204,7 +204,11 @@ function M.run(argv)
     notify.info("table list: " .. (cerr or "nothing to show"))
     return
   end
-  M.pick(items, M.open)
+  local asked = require("markdown.util.asked")
+  local here = asked.here()
+  M.pick(items, function(item)
+    asked.run(here, item.text, function() M.open(item) end)
+  end)
 end
 
 return M

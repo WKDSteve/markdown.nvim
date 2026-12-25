@@ -165,8 +165,9 @@ end
 
 ---@param p string  A path the user may look at: `share.foreign` was asked before.
 ---@param yes? string
+---@param here? Mkdn.Asked  The window a PDF may be shown in; default: the current one
 ---@return boolean ok
-local function open_file_in_current_window(p, yes)
+local function open_file_in_current_window(p, yes, here)
   if not p or p == "" then return false end
   if p:match("^https?://") then return url.open_target(p) end
   local stat = uv.fs_stat(p)
@@ -177,7 +178,7 @@ local function open_file_in_current_window(p, yes)
   -- Media/binary -> system app (pdf -> system-app/pdfport choice);
   -- text-like -> open in the current window.
   if should_open_externally(p) then
-    if is_pdf(p) then return file.open_pdf(p, yes) end
+    if is_pdf(p) then return file.open_pdf(p, yes, here) end
     return file.system_open(p, yes)
   end
   require("lib.nvim.buffer.open_literal")(p)
@@ -244,7 +245,7 @@ function M.target_opener()
         return share.ask(resolved, yes, function(agreed) return open(target, agreed) end) ~= false
       end
       if resolved and should_open_externally(resolved) then
-        return open_file_in_current_window(resolved, yes)
+        return open_file_in_current_window(resolved, yes, { win = win, buf = buf })
       end
     end
     return api.nvim_win_call(win, function() return M.open_target(target, yes) end)

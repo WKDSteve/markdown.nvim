@@ -124,11 +124,15 @@ function M.run(argv, _ctx)
   end
 
   local cfg = require("markdown.config").get()
+  local asked = require("markdown.util.asked")
+  local here = asked.here()
   require("markdown.util.picker").select(items, {
     prompt = string.format("Markdown %s (%d)", kind.label, #items),
     format = kind.format,
     backend = (cfg.list and cfg.list.picker) or "hover_select",
-  }, kind.on_choose)
+  }, function(item)
+    asked.run(here, vim.trim(kind.format(item)), function() kind.on_choose(item) end)
+  end)
 end
 
 --- Completion: the `what` option first, then the scope vocabulary.
