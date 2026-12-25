@@ -707,5 +707,24 @@ return function(H)
     ok(target_on("-- see pic.png for the layout", 10) ~= nil, "bare path: re-enabling restores it")
   end
 
+  -- ------------------------------------------------- hover.url.fetch implies hover.url.hover
+  -- `setup` layers the plugin's defaults under the user's table, so a config that only says `fetch = true`
+  -- arrives here with the default `hover = false` beside it.
+  do
+    local hover = require("markdown.hover")
+    local lib_config = require("hover.config")
+    local cfg = { url = { hover = false, fetch = true, timeout_ms = 2000 } }
+    hover.configure(cfg)
+    ok(lib_config.fetch_enabled(), "hover.url.fetch = true alone fetches")
+    eq(cfg.url.hover, false, "hover.configure leaves the caller's table alone")
+
+    hover.configure({ url = { hover = true, fetch = false } })
+    ok(lib_config.web_enabled(), "hover.url.hover = true opens web links")
+    ok(not lib_config.fetch_enabled(), "hover.url.hover = true alone does not fetch")
+
+    hover.configure({ url = { hover = false, fetch = false } })
+    ok(not lib_config.web_enabled(), "with both off web links stay quiet")
+  end
+
   vim.fn.delete(tmp, "rf")
 end

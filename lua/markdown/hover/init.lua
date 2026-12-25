@@ -153,12 +153,22 @@ function M.attach(bufnr)
 end
 
 --- Push markdown.nvim's `hover` config into the framework.
+---
+--- `url.fetch = true` switches `url.hover` on with it, as docs/hover.md says: hover.nvim only fetches when
+--- web links hover, and a user who writes `fetch = true` alone has the default `hover = false` beside it.
 ---@param hover_cfg Hover.Config|nil
 ---@return nil
 function M.configure(hover_cfg)
   register()
   local h = lib()
-  if h then h.setup(hover_cfg, "markdown") end
+  if not h then return end
+  local url = type(hover_cfg) == "table" and hover_cfg.url
+  if type(url) == "table" and url.fetch == true and url.hover ~= true then
+    hover_cfg = vim.tbl_extend("force", hover_cfg, {
+      url = vim.tbl_extend("force", url, { hover = true }),
+    })
+  end
+  h.setup(hover_cfg, "markdown")
 end
 
 ---@internal
