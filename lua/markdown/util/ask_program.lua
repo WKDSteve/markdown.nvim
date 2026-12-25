@@ -25,13 +25,9 @@ local function refuse(why, address)
   return false
 end
 
----Whether `ask_program` asks about another computer. One that does takes `opts`; an older one ignores them without a
----word, and opens an address at once.
----@param ask_program any
----@return boolean
-local function asks_about_computers(ask_program)
-  return type(ask_program) == "function" and (debug.getinfo(ask_program, "u").nparams or 0) >= 4
-end
+---The computers the user works on: those of the document and of the working directory.
+---@return string[]
+local function own() return { vim.fn.expand("%:p:h"), (vim.uv or vim.loop).cwd() or "" } end
 
 ---Call `open` for an address from a document. A `file:` address may name another computer or a program: the user is
 ---asked about the computer first, then about the program. Everything else is opened at once.
@@ -40,40 +36,18 @@ end
 ---@return boolean|nil ok  as for `before`; false also for an address that is refused
 function M.address(address, open)
   local ok, is_program = pcall(require, "lib.nvim.fs.open.is_program")
-  if not (ok and type(is_program.link) == "function") then
+  local known, uri = pcall(require, "lib.nvim.uri")
+  if not (ok and type(is_program.link) == "function" and known and uri.as_file) then
+    -- this lib.nvim would open one without a word
     if not address:lower():find("file:", 1, true) then return open() end
     return refuse("cannot be checked, lib.nvim is too old", address)
   end
+  if not uri.as_file(address) then return open() end
   local why = is_program.link(address)
-  if not why then return open() end
-
-  local uri = require("lib.nvim.uri")
-  local known, path = pcall(uri.to_fname, address)
-
-  ---@return boolean|nil
-  local function program()
-    -- what follows a `#` or `?` may be part of the name
-    local whole = address:gsub("#", "%%23"):gsub("?", "%%3F")
-    for _, name in ipairs({ path, uri.to_fname(whole) }) do
-      if is_program.path(name) then return M.before(name, open, name) end
-    end
-    if why == "names a program" then return refuse(why, address) end
-    return open()
-  end
-
-  if not known then return refuse(why, address) end
-  if why == "names a program" then return program() end
-  if why ~= "names another computer" then return refuse(why, address) end
-
-  local share = require("markdown.util.share")
-  if share.host(path) and not share.foreign(path) then return program() end
-  local found, ask_program = pcall(require, "lib.nvim.fs.open.ask_program")
-  if not (found and asks_about_computers(ask_program)) then
-    return refuse(why .. ", and this lib.nvim cannot ask about it", address)
-  end
+  if why == "contains a control character" then return refuse(why, address) end
   -- the address itself: as a path (`//server/x`) it would be an ordinary one outside Windows
   local warn = require("markdown.util.notify").create("[markdown.open]").warn
-  return ask_program(address, program, warn, { own = {} })
+  return require("lib.nvim.fs.open.ask_program")(address, open, warn, { own = own() })
 end
 
 return M
