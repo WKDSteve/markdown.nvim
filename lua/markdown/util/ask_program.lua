@@ -33,8 +33,9 @@ local function own() return { vim.fn.expand("%:p:h"), (vim.uv or vim.loop).cwd()
 ---asked about the computer first, then about the program. Everything else is opened at once.
 ---@param address string
 ---@param open fun(): boolean
+---@param computer_only? boolean  `open` only wants to know about the computer
 ---@return boolean|nil ok  as for `before`; false also for an address that is refused
-function M.address(address, open)
+function M.address(address, open, computer_only)
   local ok, is_program = pcall(require, "lib.nvim.fs.open.is_program")
   local known, uri = pcall(require, "lib.nvim.uri")
   if not (ok and type(is_program.link) == "function" and known and uri.as_file) then
@@ -47,7 +48,46 @@ function M.address(address, open)
   if why == "contains a control character" then return refuse(why, address) end
   -- the address itself: as a path (`//server/x`) it would be an ordinary one outside Windows
   local warn = require("markdown.util.notify").create("[markdown.open]").warn
-  return require("lib.nvim.fs.open.ask_program")(address, open, warn, { own = own() })
+  return require("lib.nvim.fs.open.ask_program")(
+    address,
+    open,
+    warn,
+    { own = own(), computer_only = computer_only }
+  )
+end
+
+---Whether a link target is a `file:` address. No with a lib.nvim that cannot ask about one: it is a name like any other
+---then, and no file has it.
+---@param target string
+---@return boolean
+function M.is_address(target)
+  local ok, uri = pcall(require, "lib.nvim.uri")
+  if not (ok and uri.as_file and pcall(require, "lib.nvim.fs.foreign_host")) then return false end
+  return uri.as_file(target) ~= nil
+end
+
+---Call `go` with the path a `file:` address names, for a key that opens a path: after the question about the computer.
+---Whether it is a program is asked by what opens the path (`before`).
+---@param address string
+---@param go fun(path: string, yes?: string): boolean|nil  `yes`: as for `markdown.util.share`
+---@return boolean|nil ok  as for `address`
+function M.to_path(address, go)
+  local share, path = require("markdown.util.share"), require("markdown.util.path")
+  if
+    not share.is_windows()
+    and require("lib.nvim.fs.open.is_program").link(address) == "names another computer"
+  then
+    return refuse("names another computer, and there is no path to one on this system", address)
+  end
+  return M.address(address, function()
+    -- the answer was about this one; a path that turns out to be on another is asked about by whoever opens it
+    local asked = require("lib.nvim.fs.foreign_host")(address)
+    local file = path.from_address(address, asked)
+    if not file then return refuse("names no file", address) end
+    local host = share.host(file)
+    if host == nil or host ~= asked then return go(file) end
+    return go(file, host ~= "" and host or file)
+  end, true)
 end
 
 return M

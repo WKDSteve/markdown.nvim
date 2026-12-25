@@ -161,7 +161,7 @@ return function(H)
     "//wsl.localhost/Distro/proj/docs",
   }
   -- `foreign`: on another computer than any of the documents. `literal`: only a look can tell that the name is meant
-  -- as written. `uri`: a `file:` address is passed on as it is.
+  -- as written. `uri`: a `file:` address; lib.nvim asks about it (`file_address_keys_spec.lua`), an older one cannot.
   local TARGETS = {
     { "x.png" },
     { "./img/x.png" },
@@ -170,28 +170,30 @@ return function(H)
     { "C:/anderswo/x.png" },
     { "//andere/share/x.png", foreign = true },
     { [[\\andere\share\x.png]], foreign = true },
-    { "file://andere/share/x.png", uri = true },
+    { "file://andere/share/x.png", means = "//andere/share/x.png", uri = true },
     { "$TSHARE_SUB/x.png", means = "sub/x.png" },
     { "$TSHARE_NAS/x.png", means = "//andere/share/x.png", foreign = true },
     { "//andere/share/$TSHARE_SUB/x.png", means = "//andere/share/sub/x.png", foreign = true },
     { "//andere/share/$TSHARE_SUB/x.png", foreign = true, literal = true },
   }
 
-  local function cases(title)
+  ---@param title string
+  ---@param addresses boolean  Whether this lib.nvim asks about a `file:` address
+  local function cases(title, addresses)
     local file, image = require("markdown.handler.file"), require("markdown.handler.image")
     local path = require("markdown.util.path")
     image.config.preview = "system"
     for _, dir in ipairs(DOCS) do
       for _, t in ipairs(TARGETS) do
         local name = ("%s: %s in %s"):format(title, t[1], dir)
-        local want = not t.uri and meant(dir, t.means or t[1]) or nil
+        local want = (addresses or not t.uri) and meant(dir, t.means or t[1]) or nil
 
         for _, open in ipairs({
           function() return file.open("[x](" .. t[1] .. ")") end,
           function() return image.open("![x](" .. t[1] .. ")") end,
         }) do
           start(dir, want, { answer = true })
-          ok(open() == not t.uri, name .. ": opened")
+          ok(open() == (want ~= nil), name .. ": opened")
           eq(
             case.opened and key(case.opened),
             want and key(want),
@@ -202,7 +204,11 @@ return function(H)
             eq(strangers(1, case.asked[1].before), {}, name .. ": nothing looked before the answer")
           end
           if want then
-            eq(case.handed, { host_asked = t.foreign == true }, name .. ": lib.nvim is told")
+            eq(
+              case.handed,
+              { host_asked = (t.foreign or t.uri) == true },
+              name .. ": lib.nvim is told"
+            )
           end
         end
 
@@ -210,7 +216,9 @@ return function(H)
         local made, base = path.resolve_traced(t[1], dir)
         eq(strangers(), {}, name .. ": a search looks at no other computer")
         eq(#case.asked, 0, name .. ": and does not ask")
-        if want and not t.literal then eq(key(made), key(want), name .. ": resolve_traced") end
+        if want and not t.literal and not t.uri then
+          eq(key(made), key(want), name .. ": resolve_traced")
+        end
         if base then eq(key(base), key(dir), name .. ": the folder it is relative to") end
       end
     end
@@ -221,7 +229,7 @@ return function(H)
     local real_collapse, real_host = package.loaded[COLLAPSE], package.loaded[HOST]
 
     replace()
-    cases("this lib.nvim")
+    cases("this lib.nvim", type(require("lib.nvim.uri").as_file) == "function")
 
     -- an older lib.nvim: its collapse_dots loses the share, and it has no foreign_host
     local function without(mod)
@@ -236,7 +244,7 @@ return function(H)
     put(package.loaded, COLLAPSE, function(p) return (p:gsub("\\", "/"):gsub("/+", "/")) end)
     without(HOST)
     forget()
-    cases("an older lib.nvim")
+    cases("an older lib.nvim", false)
     eq(require("markdown.util.share").host([[\\?\UNC\nas\share\x]]), "", "coarse: unclear")
     eq(
       require("markdown.util.share").host([[\??\UNC\nas\share\x]]),

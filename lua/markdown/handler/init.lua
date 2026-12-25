@@ -152,6 +152,7 @@ end
 
 local path = require("markdown.util.path")
 local share = require("markdown.util.share")
+local ask_program = require("markdown.util.ask_program")
 
 ---@param target string|nil
 ---@param yes? string  What the user agreed to (`markdown.util.share`).
@@ -198,6 +199,8 @@ function M.open_target(target, yes)
 
   if target:match("^#") then return goto_fragment(target) end
 
+  if ask_program.is_address(target) then return M.target_opener()(target) end
+
   local resolved = resolve_target_path(target, yes)
   if not resolved then
     notify.warn("Could not resolve target: " .. tostring(target))
@@ -216,11 +219,13 @@ end
 ---@return fun(target: string, yes?: string): boolean ok
 function M.target_opener()
   local win, buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
+  local open
   ---@param target string
   ---@param yes? string
   ---@return boolean ok
-  local function open(target, yes)
+  function open(target, yes)
     if target:match("^https?://") then return M.open_target(target) end
+    if ask_program.is_address(target) then return ask_program.to_path(target, open) ~= false end
     if not api.nvim_win_is_valid(win) or api.nvim_win_get_buf(win) ~= buf then
       notify.warn(
         "Not opened, the window of the link is closed or shows another buffer: " .. target

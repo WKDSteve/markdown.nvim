@@ -178,6 +178,11 @@ end
 ---@param yes? string
 ---@return boolean ok
 function open_target(target, yes)
+  local ask_program = require("markdown.util.ask_program")
+  if ask_program.is_address(target) then
+    return ask_program.to_path(target, open_target) ~= false
+  end
+
   local resolved = resolve_target_to_path(target, yes)
   if not resolved or resolved == "" then
     if M.config.notify_on_error then

@@ -352,6 +352,31 @@ end
 ---@return string|nil path  Resolved path, original URL, or nil for empty input.
 function M.resolve(target, yes) return resolve_impl(target, nil, yes) end
 
+--- The path a `file:` address names. A `#` starts a fragment, unless there is a file with it in its name. Looks at the
+--- disk: the user was asked about the computer before.
+---@param address string
+---@param yes? string  What the user agreed to (`markdown.util.share`)
+---@return string|nil path
+function M.from_address(address, yes)
+  local uri = require("lib.nvim.uri")
+  address = uri.as_file(address) or address
+  ---@param text string
+  ---@return string|nil
+  local function name(text)
+    local ok, file = pcall(uri.to_fname, text)
+    if not ok or file == "" then return nil end
+    -- `file:////server/x`: the conversion does not leave the two separators
+    local host = share.is_windows() and require("lib.nvim.fs.foreign_host")(text)
+    local on_share = "//" .. file:gsub("^[/\\]+", "")
+    if host and share.host(on_share) == host then file = on_share end
+    return M.literal(file)
+  end
+  local whole = address:find("[#?]") and name((address:gsub("#", "%%23"):gsub("?", "%%3F")))
+  if whole and share.stat(whole, nil, yes) then return to_os(whole) end
+  local file = name(address)
+  return file and to_os(file)
+end
+
 --- Like `M.resolve`, but resolves relative targets against `base_dir` first
 --- (instead of the current buffer's directory) before falling back to cwd.
 --- For resolving links found while scanning a file on disk that is not the
