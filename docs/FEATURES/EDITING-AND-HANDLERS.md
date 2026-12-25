@@ -56,6 +56,10 @@ at such a path connects to it. Previews, the links check, `DD`, renames and
 with the name of the computer, and starts on "No". The computer the document is
 on and the one of the working directory are not asked about.
 
+A `file:` address opens like the path it stands for, with the same questions. One
+that names another computer has no path outside Windows: there a message says so
+and nothing is opened.
+
 On a line with several links the one under the cursor opens (with the
 cursor elsewhere: the only link, or a picker). A parenthesis in prose is no
 link: `(TCShell.exe in your Tosca folder)` never claims the line, and a bare
