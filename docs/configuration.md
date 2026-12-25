@@ -34,6 +34,17 @@ require("markdown").setup({
   -- (<leader><C-p>/<leader><C-f>) stay headings-only either way.
   nav                    = { fences = true },
 
+  -- Heading text normalization (:Markdown headings format and
+  -- <leader><C-Left>/<leader><C-Right>); see docs/keymaps.md.
+  heading_format = {
+    strip_emphasis             = true,
+    strip_closing_hashes       = true,
+    collapse_whitespace        = true,
+    strip_trailing_punctuation = false,
+    capitalize                 = "first", -- false | "first" | "title"
+    -- stopwords = { "a", "an", "and" }, -- kept lowercase by "title"
+  },
+
   -- Override zf to fold under cursor (instead of Vim's operator)
   use_zf_override        = true,
 
@@ -70,6 +81,8 @@ require("markdown").setup({
     toc    = true, -- Insert/Refresh TOC
     refs   = true, -- Sync References
     checkbox = true, -- Cycle Checkbox and the direct states (on a checkbox line)
+    mdview = true, -- Preview in mdview (with mdview.nvim, in a file buffer)
+    image  = true, -- Paste image (with images.nvim)
   },
 
   -- Task-list checkboxes: the states the keys, the double-click and the menu step through,
@@ -195,6 +208,7 @@ require("markdown").setup({
     -- render = { enabled = false, border = "single", cursor = "row", pad = 1, min_width = 6, max_width = nil,
     --            row_separator = "auto", debounce_ms = 80 }, -- virtual grid rendering that fits the window
     -- truncate = { enabled = false, max = 40, marker = "…", popup = true }, -- display-only cell cut + full-text popup
+    -- list = { picker = "auto", style = "grid" }, -- :Markdown table list; "auto"|"builtin", "grid"|"markdown"
     header_align = "left", -- "left" | "center" | "right"
     entry_align  = "left",
     -- col_overrides = { { col = 1, align = "left" }, { col = "Name", align = "left" } },
@@ -357,7 +371,8 @@ then re-applies `enable`. Unknown names emit a warning.
 Gateable features: `keymaps`, `fold`, `hl`, `link_hl`, `fenced_fix`,
 `fenced_scope`, `tableview`, `refs`, and the `:Markdown` subcommand features
 `links`, `toc`, `table`, `render`, `preview`, `mdview`, `create`, `headline_spacing`,
-`scope`, `list`, plus `hr_completion_guard` (no completion menu while the cursor
+`scope`, `list`, `image`, `export`, `copy`, `headings`, `format`; further
+`underline_headings`, `table_wrap` (`:MDTable*`) and `hover`, plus `hr_completion_guard` (no completion menu while the cursor
 line is a thematic break, see [EDITING-AND-HANDLERS.md](FEATURES/EDITING-AND-HANDLERS.md#no-completion-menu-on-a-thematic-break)). A disabled subcommand drops out of completion and reports if invoked;
 disabled keymaps/autocmds are never installed. (The legacy `enable_keymaps` /
 `enable_autocmds` flags still work alongside this.)

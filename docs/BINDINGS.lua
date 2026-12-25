@@ -40,8 +40,8 @@ return {
       mode = "v",
       desc = "Wrap selection in a Markdown link",
     },
-    { action = "prev_heading", mode = { "n", "v", "x" }, desc = "Previous H2+ heading" },
-    { action = "next_heading", mode = { "n", "v", "x" }, desc = "Next H2+ heading" },
+    { action = "prev_heading", mode = { "n", "v", "x" }, desc = "Previous heading or fence" },
+    { action = "next_heading", mode = { "n", "v", "x" }, desc = "Next heading or fence" },
     {
       action = "prev_heading_level",
       mode = "n",

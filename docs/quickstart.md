@@ -9,10 +9,10 @@ Open a Markdown file and give it a table of contents:
 Then the rest of the everyday set:
 
 ```vim
-:Markdown links          " scan, list and open the links in a picker
-:Markdown links create   " create the files the local links point at
-:Markdown refs           " sync reference-style anchors
-:Markdown table          " format and align the table under the cursor
+:Markdown links show     " scan, list and open the links in a picker
+:Markdown create fs      " create the files the local links point at
+:Markdown refs           " sync #anchor links with renamed headings
+:Markdown table format   " format and align the table under the cursor
 :Markdown scope          " treat the fenced block under the cursor as its own document
 :Markdown export pdf     " the buffer to PDF, via pdfport.nvim
 ```

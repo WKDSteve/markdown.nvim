@@ -65,7 +65,7 @@ Included subsystems:
   * Underline headings (`:MarkdownNvimUnderlineHeadings`): Setext-style `=`
     decoration below every ATX heading's text
   * Fenced-code and inline-code highlight override
-  * Blockquote coloring via matchadd
+  * Blockquote coloring (extmarks, see |markdown.nvim-config-blockquote|)
   * Anchor / URL / image / file handler on double-click or `ma`
   * Floating Markdown table browser with HTML export/import (round-trip)
   * GFM table stack: formatter, auto-format table mode, tableize, cell motions
@@ -154,6 +154,15 @@ GitHub-only, not duplicated into this helpfile.
     ft_only                = true,
     ensure_headline_spacing = true,
     underline_headings = { char = "=" },  -- :MarkdownNvimUnderlineHeadings
+    check_heading_gaps = true,
+    heading_format = {  -- :Markdown headings format
+      strip_emphasis = true, strip_closing_hashes = true,
+      collapse_whitespace = true, strip_trailing_punctuation = false,
+      capitalize = "first",  -- false | "first" | "title"
+    },
+    checkbox = { states = { " ", "x", "~" } },
+    list = { picker = "hover_select" },  -- :Markdown list
+    render = { enabled = false },  -- see |:Markdown-render|
     keymaps = {},  -- per-binding disable/remap by id (see |markdown.nvim-keymaps|)
     tableview = { style = "markdown" },  -- default float style: "markdown" | "box"
     link_hl = { underline = false },
@@ -220,12 +229,13 @@ GitHub-only, not duplicated into this helpfile.
   Markdown buffers, overriding the default Vim `zf` operator.
 
 `enable_autocmds`
-  When `false`, no FileType autocmds are registered — you must call
-  `require("markdown.setup.keymaps").apply(bufnr)` manually.
+  When `false`, the FileType autocmd installs no keymaps, buffer commands or
+  fold options. For the keys call
+  `require("markdown.bindings.keymaps").apply(bufnr)` yourself.
 
 `enable_keymaps`
-  Currently unused at runtime; all keymaps are controlled by `enable_autocmds`.
-  Reserved for finer-grained control in future versions.
+  When `false`, none of the default editing keys is mapped. The TableView keys
+  (`<leader>tv*`) follow the `tableview` feature instead.
 
 `ft_only`
   Reserved. Currently all features are ft-only by design.
@@ -569,7 +579,8 @@ Gateable feature names (also returned by `require("markdown.config")
 .features()`):
     keymaps  fold  hl  link_hl  fenced_fix  fenced_scope  tableview  refs
     links  toc  table  render  preview  mdview  create  headline_spacing  scope
-    list  image  underline_headings  table_wrap  hover  hr_completion_guard
+    list  image  export  copy  underline_headings  table_wrap  hover  headings
+    format  hr_completion_guard
 
 A disabled `:Markdown` subcommand drops out of completion and reports if
 invoked; disabled keymaps and autocmds are never installed. The legacy
@@ -591,8 +602,11 @@ which is often the most useful answer of all.
         max_lines = 20,
         max_width = 80,
         border = "rounded",
+        bare_paths = true,
+        filetypes = "*",
         inline_images = true,
         url = {
+          hover = false,
           fetch = false,
           timeout_ms = 2000,
         },
@@ -608,10 +622,15 @@ Options: ~
                               Default 20.
     max_width      (integer)  Float width cap in display columns. Default 80.
     border         (string)   As |nvim_open_win()|. Default "rounded".
+    bare_paths     (boolean)  Also hover a path without link syntax.
+                              Default true.
+    filetypes      (string)   "*" or a list of filetypes that get a hover.
     inline_images  (boolean)  Draw images / PDF pages into the float.
                               Default true.
-    url.fetch      (boolean)  Fetch <title>/<meta description> for http(s)
-                              targets. Default FALSE -- see below.
+    url.hover      (boolean)  Whether a web link hovers at all. Default FALSE.
+    url.fetch      (boolean)  Fetch the page of an http(s) target (status
+                              code and more); implies `url.hover`.
+                              Default FALSE -- see below.
     url.timeout_ms (integer)  Per-fetch timeout. Default 2000.
 
 The `hover` table is handed to hover.nvim as it is (the defaults above sit
@@ -626,9 +645,9 @@ simply never fires.
 
 `url.fetch` is off by default on purpose: a hover that silently issues HTTP
 requests would disclose every link you brush past to its host, and would
-turn a link-heavy document into a request storm while scrolling. With it
-off, URLs still preview -- parsed into host, path and decoded query,
-entirely locally.
+turn a link-heavy document into a request storm while scrolling. With
+`url.hover` on and `url.fetch` off, a URL previews as host, path and decoded
+query, entirely locally.
 
 Drawing pictures into the float needs images.nvim specifically: it is the
 only supported provider that can draw into a window it does not own. With
@@ -760,11 +779,13 @@ you are notified and asked whether to fix them right away.
 6.5 Cursor handler                          *markdown.nvim-keymaps-handler*
 
   Key              Mode  Action~
-  <2-LeftMouse>    n     Handle target under cursor
+  <2-LeftMouse>    n     On a checkbox: step it. Else handle target under cursor
   <C-LeftMouse>    n     Handle target under cursor
   ma               n     Handle target under cursor
   mi               n     Open image under cursor
   mj               n     Jump to anchor under cursor
+  <leader>mx       n     Step the checkbox of the cursor line
+  <C-CR> <S-CR>    n     The same (needs a terminal with CSI-u / Kitty keys)
 
 Dispatch priority:
   1. Markdown `(#anchor)` link inside a TOC block or list line.
@@ -878,6 +899,11 @@ Link (`<leader>[`):
   [|            n     Jump to the previous cell on the current table row
   <leader>mtf   n     Format the table at the cursor -- identical to
                       `:Markdown table format` (id `table_format`)
+  <leader>mtu   n     Toggle truncation of over-wide cells
+  <leader>mtp   n     Popup with the full text of the table cell
+  <leader>mtl   n     List the tables of the buffer in a picker
+  <leader>mtr   n     Toggle the table grid rendering
+  <leader>mrr   n     Toggle native rendering and the table grid
 
 Inside the floating preview itself (buffer-local to the popup, Normal mode
 only — not active anywhere else):
@@ -971,6 +997,8 @@ is deleted.
     list               List document items in a picker   |:Markdown-list|
     image              Delegate to images.nvim paste/screenshot |:Markdown-image|
     gaps               Check/fix skipped heading levels  |:Markdown-gaps|
+    headings           Normalize heading text            |:Markdown-headings|
+    format             Normalize body text               |:Markdown-format|
 
 ------------------------------------------------------------------------------
 7.2 :Markdown links                                       *:Markdown-links*
@@ -1097,7 +1125,7 @@ is deleted.
 ------------------------------------------------------------------------------
 7.5 :Markdown table                                       *:Markdown-table*
 
-:Markdown table view [toggle|markdown|box|select|close|browser|browsernice] [scope]
+:Markdown table view [toggle|markdown|box|select|list|close|browser|browsernice] [scope]
 
   Render a table (or every table) in a nicely formatted preview (see
   |markdown.nvim-tableview|). `toggle` uses the configured default style
@@ -1386,6 +1414,23 @@ is deleted.
   |markdown.nvim-config-general|); `<leader>toc` / `:Markdown toc` also run
   it automatically unless disabled.
 
+                                                          *:Markdown-headings*
+:[range]Markdown headings format [emphasis=|hashes=|whitespace=|punctuation=|capitalize=]
+
+  Normalize heading text (the levels stay): emphasis markers off, whitespace
+  collapsed, a closing `##` dropped, first letter capitalized. The defaults
+  come from `heading_format`; `emphasis`, `hashes`, `whitespace` and
+  `punctuation` take `on`/`off`, `capitalize` takes `first`, `title` or `off`.
+  `<leader><C-Left>` / `<leader><C-Right>` shift a level and apply it.
+
+                                                            *:Markdown-format*
+:Markdown format {op}... [scope=%|cfile|cwd|PATH] [dry-run]
+
+  Normalize body text; fenced code, front matter and code spans are skipped.
+  Ops: `strip-bold`, `strip-strikethrough`, `strip-emphasis`,
+  `collapse-blank-lines`, `trim-trailing-space`, `normalize-list-markers`.
+  `dry-run` only reports how many lines would change.
+
 ------------------------------------------------------------------------------
 7.13 Buffer-local commands                       *markdown.nvim-buf-commands*
 
@@ -1569,9 +1614,11 @@ scope (`%`, `cwd`, or a file/directory path), they preview every matching
 table instead, stacked one after another and separated by a blank line plus a
 label. See |:Markdown-table|.
 
-Browser export creates a temporary `.html` file in `vim.fn.tempname()` and
-opens it with the system application (the opener chain described under
-"Opening rules").
+Browser export writes a fixed file per style
+(`stdpath("cache")/markdown/tableview_<style>.html`) and opens it with the
+system application (the opener chain described under "Opening rules") on the
+first call of a session; later calls only update the file, the page reloads
+itself. `reopen` as argument opens a new tab.
 
 ==============================================================================
 9. FOLD EXPRESSION                              *markdown.nvim-foldexpr*
@@ -1584,7 +1631,7 @@ To enable fold support, add to your config (or use an ftplugin): >
 <
 The expression recognizes:
   * ATX headings (`# `, `## `, …) — foldlevel equals the heading depth.
-  * Setext H2 underlines (`---`) — treated as level 2.
+  * Setext underlines (`===` or `---`) — both treated as level 2.
   * All other lines return `=` (inherit from previous line).
 
 Helper functions:
@@ -1619,12 +1666,14 @@ top-level module:
                                           *markdown.goto_prev_heading()*
 `require("markdown").goto_prev_heading()`
 
-  Jump to the previous H2+ heading. Respects `vim.v.count1`.
+  Jump to the previous heading or fence delimiter (`nav.fences`). Respects
+  `vim.v.count1`.
 
                                           *markdown.goto_next_heading()*
 `require("markdown").goto_next_heading()`
 
-  Jump to the next H2+ heading. Respects `vim.v.count1`.
+  Jump to the next heading or fence delimiter (`nav.fences`). Respects
+  `vim.v.count1`.
 
                                          *markdown.toggle_visual_bold()*
 `require("markdown").toggle_visual_bold()`
@@ -1672,76 +1721,24 @@ Sub-modules can be imported individually, e.g.: >
 
 >
   lua/markdown/
-    init.lua                 setup() + public Lua facade
-    config/                  DEFAULTS.lua and the merge in init.lua
-    util/
-      notify.lua             vim.notify wrapper
-      clipboard.lua          setreg("+") helper
-      ignore.lua             default directory ignore list
-      picker.lua             hover_select / vim.ui.select / telescope / fzf abstraction
-    core/
-      headings.lua           navigation + level shifting
-      fold.lua               foldexpr, toggle, unfold
-      fold_levels.lua        fold by heading level
-      fold_prev.lua          fold previous heading
-      toc.lua                TOC generator (GFM slugs, de-dup)
-      heading_gaps.lua       detect/fix skipped heading levels
-      wrap.lua               visual bold toggle
-      wrap_link.lua          <leader>[ wrap word/selection in a link
-      link_scan.lua          collect links from a line/buffer
-      heading_scan.lua       collect ATX headings from lines/buffer/file
-      link_diagnostics.lua   dead links / duplicate anchors (vim.diagnostic)
-      link_sanitize.lua      normalize link-target paths (./, forward slashes)
-      slug.lua               anchor slug algorithm (gfm/keep-case) + anchor map
-      table_fmt.lua          GFM table formatter + HTML->GFM import (self-contained)
-      headline_spacing/
-        init.lua             blank-dash-blank enforcer (+ final closer)
-    anchor/
-      is_anchor_line.lua
-      is_html_anchor_line.lua
-      is_html_extern_anchor_line.lua
-      is_inside_toc_block.lua
-      jump.lua               jump to #anchor under cursor
-    handler/
-      init.lua               cursor-action dispatcher
-      image.lua              open image (system viewer)
-      url.lua                open URL (system browser)
-      file.lua               open file (system viewer / :edit)
-    fenced_fix/
-      init.lua               fenced-code + inline-code HL override
-    hl_options/
-      init.lua               orchestrator (ColorScheme re-apply)
-      hl_groups/
-        blockquote.lua       decoration-provider blockquote coloring
-    tableview/
-      init.lua               setup (autocmds)
-      autocmds.lua           FileType autocmd
-      mappings.lua           buffer-local keymaps
-      commands.lua           buffer-local user commands
-      parser.lua             pipe-table parser
-      renderer.lua           floating window renderer (single + stacked all-tables view)
-      views/
-        browser_basic.lua    basic HTML export
-        browser_niceified.lua styled HTML export
-        table_selector.lua   pick-a-table floating UI
-    commands/
-      init.lua               :Markdown dispatcher + nested completion
-      links.lua              :Markdown links show|create|sanitize
-      markdown_links.lua     directory-to-link generator (links create)
-      toc.lua                :Markdown toc (TOC + separators)
-      table.lua              :Markdown table view|format|new
-      render.lua             :Markdown render (native renderer + table grid)
-      preview.lua            :Markdown preview (mdview.nvim)
-      mdview.lua             :Markdown mdview (mdview.nvim)
-      create.lua             :Markdown create fs
-      image.lua              :Markdown image paste|screenshot (images.nvim)
-    setup/
-      keymaps.lua            buffer-local keymap installer
-      autocmds.lua           FileType autocmd driver
-      usercmds/
-        init.lua             buffer-local user-command installer
-  plugin/
-    markdown.lua        guard (vim.g.loaded_markdown)
+    init.lua        setup() + public Lua facade
+    config/         DEFAULTS.lua and the merge in init.lua
+    bindings/       all keymaps, user commands and autocmds
+    commands/       one module per `:Markdown` subcommand, `:MDTable*`
+    core/           headings, folds, TOC, refs, links, tables, rendering
+    tables/         table formats behind one registry
+    tableview/      table parser, floating renderer, browser views
+    handler/        cursor action: image, URL, file
+    anchor/         anchor detection and jump
+    scope/          fenced-block scope
+    hover/          contribution to hover.nvim
+    integrations/   context-menu entries
+    fenced_fix/     fenced-code and inline-code highlight override
+    hl_options/     blockquote and link highlights
+    util/           paths, scopes, pickers, opener
+  plugin/markdown.lua   guard (vim.g.loaded_markdown)
 <
+Module by module: `docs/architecture.md`.
+
 ==============================================================================
 vim:ft=help:tw=78:ts=2:et:

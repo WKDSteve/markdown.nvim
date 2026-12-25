@@ -125,10 +125,10 @@ override for PDFs — install or don't install pdfport.nvim instead.
 image.nvim only speak the Kitty graphics protocol, which that combination
 never draws — install images.nvim (OSC 1337) if that's your setup, or `mi`
 will silently fall through to the system viewer every time despite a
-provider being "installed". `:checkhealth markdown` doesn't check for any
-of the three providers, so a silent no-op there isn't a bug report waiting
-to happen — check `require("markdown.util.image_preview").detect()`
-directly if `mi` isn't previewing and you expect it to.
+provider being "installed". `:checkhealth markdown` doesn't report which
+preview provider is active — check
+`require("lib.nvim.image_preview").detect()` directly if `mi` isn't
+previewing and you expect it to.
 
 ## Two link-hygiene passes, and they answer different questions
 
