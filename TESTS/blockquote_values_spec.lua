@@ -47,7 +47,20 @@ return function(H)
   reported("text_fg", -5)
   reported("text_bg", 2 ^ 40)
   reported("text_bold", "yes")
+  reported("text_bold", 2)
   reported("text_italic", {})
+  reported("link", "no group")
+  reported("link", "")
+  reported("link", ("x"):rep(201))
+
+  for _, value in ipairs({ 5, "on" }) do
+    case("blockquote_hl = " .. vim.inspect(value), function()
+      apply(value)
+      eq(#config.issues(), 1, "is reported")
+      eq(vim.inspect(marker()), vim.inspect(default_marker), "marker highlight as by default")
+      eq(vim.inspect(text()), vim.inspect(default_text), "text highlight as by default")
+    end)
+  end
 
   local function accepted(name, opts, check)
     case(name, function()
@@ -57,6 +70,22 @@ return function(H)
     end)
   end
 
+  accepted("blockquote_hl = true", true, function()
+    eq(vim.inspect(marker()), vim.inspect(default_marker), "marker highlight as by default")
+    eq(vim.inspect(text()), vim.inspect(default_text), "text highlight as by default")
+  end)
+  accepted("1 and 0 as booleans", {
+    marker_bold = 1,
+    marker_italic = 0,
+    text_bold = 0,
+    text_italic = 1,
+  }, function()
+    eq(marker().bold, true, "marker_bold = 1")
+    eq(marker().italic, nil, "marker_italic = 0")
+    eq(text().bold, nil, "text_bold = 0")
+    eq(text().italic, true, "text_italic = 1")
+    eq(config.get().blockquote_hl.text_bold, false, "0 is stored as false")
+  end)
   accepted("text_bg default", {}, function()
     eq(config.get().blockquote_hl.text_bg, "dimm", "dimm stays the default")
     eq(text().bg, 0x151e11, "dimmed marker_fg")
