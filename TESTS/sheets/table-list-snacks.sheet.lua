@@ -87,6 +87,21 @@ return {
       timeout = 5000,
       note = "the picker closed and the cursor is on the second table (line 10)",
     },
+    { lua = [[vim.cmd("Markdown table list")]], note = "once more" },
+    { wait = [[vim.bo.filetype == "snacks_picker_input"]], timeout = 5000 },
+    { wait = [[vim.wait(500, function() return false end) or true]], note = "let the picker draw" },
+    {
+      lua = [[vim.api.nvim_buf_set_lines(vim.fn.bufnr("doc.md"), 0, 0, false, { "new", "", "" })]],
+      note = "three lines come above while the list is open",
+    },
+    { input = "<Down>" },
+    { wait = [[vim.wait(300, function() return false end) or true]], note = "let the picker draw" },
+    { input = "<CR>" },
+    {
+      wait = [[vim.bo.filetype == "markdown" and vim.api.nvim_win_get_cursor(0)[1] == 13]],
+      timeout = 5000,
+      note = "the jump follows the second table",
+    },
   },
   judge = {
     "The preview of the file around the table and the table alone both read well",

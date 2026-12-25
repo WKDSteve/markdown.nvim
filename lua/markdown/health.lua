@@ -81,6 +81,12 @@ function M.check()
       end
     end
   end
+  if not pcall(require, "lib.nvim.buffer.hold") then
+    warn(
+      "lib.nvim.buffer.hold not found: :Markdown list and table list jump to the line as it was listed, also when lines were added above it since",
+      { "Update lib.nvim" }
+    )
+  end
   info("links sanitize_on_save: " .. tostring(not cfg.links or cfg.links.sanitize_on_save ~= false))
 
   -- Unknown keys / out-of-range scalars the last setup() had to drop or

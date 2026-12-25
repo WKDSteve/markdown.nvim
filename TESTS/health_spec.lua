@@ -91,6 +91,17 @@ return function(H)
   end
   require("markdown.config").setup({})
 
+  -- the lines of a list are held by lib.nvim.buffer.hold, an older lib.nvim lacks it
+  do
+    local name = "lib.nvim.buffer.hold"
+    local hold, preload = package.loaded[name], package.preload[name]
+    ok(not says(checkhealth().warn, name), "a lib.nvim with buffer.hold")
+    package.loaded[name] = nil
+    package.preload[name] = function() error("synthetic: not there") end
+    ok(says(checkhealth().warn, name .. " not found"), "a lib.nvim without buffer.hold")
+    package.loaded[name], package.preload[name] = hold, preload
+  end
+
   -- fenced_scope disabled is reported distinctly from enabled.
   require("markdown.config").setup({ fenced_scope = { enable = false } })
   report = checkhealth()

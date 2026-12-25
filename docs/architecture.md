@@ -20,6 +20,7 @@ lua/markdown/
     share.lua              links that lead to another computer
     ask_program.lua        question before the system runs a program a text names
     asked.lua              the window a list or question was opened in
+    follow.lua             where the listed lines are by the time one is chosen
     view_track.lua         keep window views still while lines are edited
     progress.lua           progress for operations over many files
     path.lua               link target -> filesystem path (buffer dir, then cwd; Windows-safe)

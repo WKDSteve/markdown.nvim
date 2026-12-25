@@ -66,14 +66,15 @@ end
 --- `m'` first so the jump is undoable with `<C-o>`.
 ---@internal
 ---@param h Mkdn.Heading
-local function jump_to(h)
+---@param lnum integer  Its line by now
+local function jump_to(h, lnum)
   vim.cmd("normal! m'")
-  if h.file then require("lib.nvim.buffer.open_literal")(h.file) end
+  if h.file then require("markdown.util.follow").open(h.file) end
 
-  -- The picked line number comes from a scan that may predate an edit, so clamp
-  -- it: a stale lnum past the end would make nvim_win_set_cursor raise.
+  -- A file nobody had open may have changed on disk since the scan, so clamp:
+  -- a stale lnum past the end would make nvim_win_set_cursor raise.
   local last = vim.api.nvim_buf_line_count(0)
-  vim.api.nvim_win_set_cursor(0, { math.min(h.lnum, last), 0 })
+  vim.api.nvim_win_set_cursor(0, { math.min(lnum, last), 0 })
   vim.cmd("normal! zz")
 end
 
@@ -81,11 +82,16 @@ end
 -- kinds
 -- ---------------------------------------------------------------------------
 
--- Each kind knows how to collect its items, label them, and act on a pick.
+-- Each kind knows how to collect its items, label them, tell their place, and act on a pick.
 local KINDS = {
   headings = {
     collect = collect_headings,
     format = format_heading,
+    ---@param h Mkdn.Heading
+    ---@param bufnr integer  The buffer the list was asked in
+    place = function(h, bufnr)
+      return { lnum = h.lnum, file = h.file, bufnr = not h.file and bufnr or nil }
+    end,
     on_choose = jump_to,
     label = "headings",
   },
@@ -126,12 +132,19 @@ function M.run(argv, _ctx)
   local cfg = require("markdown.config").get()
   local asked = require("markdown.util.asked")
   local here = asked.here()
+  local follow = require("markdown.util.follow")
+  local lines = follow.lines(items, function(item) return kind.place(item, here.buf) end)
   require("markdown.util.picker").select(items, {
     prompt = string.format("Markdown %s (%d)", kind.label, #items),
     format = kind.format,
     backend = (cfg.list and cfg.list.picker) or "hover_select",
+    on_cancel = function() lines.finish() end,
   }, function(item)
-    asked.run(here, vim.trim(kind.format(item)), function() kind.on_choose(item) end)
+    local lnum, label = lines.finish(item), vim.trim(kind.format(item))
+    asked.run(here, label, function()
+      if not lnum then return follow.say_gone(label) end
+      kind.on_choose(item, lnum)
+    end)
   end)
 end
 
