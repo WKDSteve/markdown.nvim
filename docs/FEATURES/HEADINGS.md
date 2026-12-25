@@ -93,7 +93,7 @@ Custom `foldexpr` for ATX and Setext headings.
   Feature name `fold` (gateable).
 - **Autocmd:** the `fold` handler of the `MarkdownNvimFileType` autocmd
   (`bindings/autocmds.lua`) sets `foldmethod=expr`/`foldexpr`/`foldenable`/`foldlevel`
-  on `FileType`.
+  on `FileType`; `setup()` does it for buffers that are already open.
 - **Extended by table-wrap:** when `:MDTableFoldRow`/`:MDTableFoldAll` (see
   [TABLES.md](TABLES.md#table_wrap--width-limited-wrapping-mdtable)) have run
   in a buffer, `foldexpr` also nests a table's continuation rows one level

@@ -128,7 +128,8 @@ On FileType events matching markdown / mdx / md, the plugin installs:
 Already-open Markdown buffers are covered too: `setup()` applies the same
 keymaps, commands (TableView included) and fold options to every loaded buffer
 whose `filetype` matches. Fold options are window options: a buffer no window
-shows gets them when one shows it next.
+shows gets them when one shows it next. A modeline, diff mode and what you
+changed since an earlier `setup()` are kept.
 
 ==============================================================================
 5. CONFIGURATION                                   *markdown.nvim-config*
