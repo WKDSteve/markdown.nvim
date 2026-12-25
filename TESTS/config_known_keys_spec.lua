@@ -73,7 +73,7 @@ return function(H)
   eq(hl("MarkdownBlockquoteMarker").link, "Comment", "blockquote_hl.link (marker)")
   eq(hl("MarkdownBlockquoteText").link, "Comment", "blockquote_hl.link (text)")
   -- a wrong type or an unknown color is reported and dropped: `nvim_set_hl` would raise out of setup()
-  for key, wrong in pairs({ link = true, fg = 0x123456, marker_bold = "yes", marker_italic = {} }) do
+  for key, wrong in pairs({ link = true, fg = true, marker_bold = "yes", marker_italic = {} }) do
     config.setup({ blockquote_hl = { marker_fg = false, [key] = wrong } })
     eq(#config.issues(), 1, "blockquote_hl." .. key .. ": wrong type is reported")
     eq(config.get().blockquote_hl[key], nil, "blockquote_hl." .. key .. ": and dropped")
