@@ -554,16 +554,34 @@ local function degrade_invalid_scalars(cfg, issues)
   -- ERR-22: these reach `nvim_set_hl` as they are, which raises on a wrong type or an unknown color name -- out of
   -- `setup()`, before any keymap or command exists. `false` is never reported: it means "unset", and for
   -- `marker_fg`/`text_fg` "derive from the colorscheme", for `text_bg` "no background".
+  if cfg.blockquote_hl == true then
+    cfg.blockquote_hl = vim.deepcopy(DEFAULTS.blockquote_hl) -- "on", as for `hover` and `render`
+  elseif cfg.blockquote_hl and type(cfg.blockquote_hl) ~= "table" then
+    bad("blockquote_hl", cfg.blockquote_hl, "a table")
+    cfg.blockquote_hl = vim.deepcopy(DEFAULTS.blockquote_hl)
+  end
   local bq = cfg.blockquote_hl
-  if type(bq) == "table" then
+  if bq then
     local function drop_unless(key, good)
       if bq[key] and not good(bq[key]) then
         bad("blockquote_hl." .. key, bq[key], DEFAULTS.blockquote_hl[key])
         bq[key] = DEFAULTS.blockquote_hl[key]
       end
     end
+    -- `nvim_set_hl` takes 1 and 0 as booleans, so configs with them have always worked
+    for _, key in ipairs({ "marker_bold", "marker_italic", "text_bold", "text_italic" }) do
+      if bq[key] == 1 then
+        bq[key] = true
+      elseif bq[key] == 0 then
+        bq[key] = false
+      end
+    end
     local function is_boolean(v) return type(v) == "boolean" end
-    drop_unless("link", function(v) return type(v) == "string" end)
+    -- a name Neovim does not take as a group is no Lua error there, but an E5248/E1249 message and no highlight
+    drop_unless(
+      "link",
+      function(v) return type(v) == "string" and #v <= 200 and v:find("^[%w_.@-]+$") ~= nil end
+    )
     drop_unless("fg", is_color)
     drop_unless("marker_bold", is_boolean)
     drop_unless("marker_italic", is_boolean)
