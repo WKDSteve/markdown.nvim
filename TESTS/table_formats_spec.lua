@@ -246,7 +246,7 @@ return function(H)
 
   -- alignment survives gfm -> box / org -> gfm
   local aligned = reg.find(GFM)[1]
-  eq(reg.render("gfm", aligned)[2], "| ----- | --: |", "gfm keeps the right-alignment colon")
+  eq(reg.render("gfm", aligned)[2], "| :---- | --: |", "gfm keeps the alignment colons")
   local from_org =
     reg.find({ "| a | b |", "|---+---|", "| <r> | <c> |", "| 1 | 2 |" }, { formats = { "org" } })[1]
   eq(reg.render("gfm", from_org)[2], "| -: | :-: |", "org cookies become gfm alignment")

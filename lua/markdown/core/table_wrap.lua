@@ -271,18 +271,15 @@ end
 ---Renders `parsed` with width-limited wrapping. Returns GFM lines plus a
 ---layout array (one entry per output line) and the resolved plan.
 ---@param parsed table
----@param opts table  # same as `M.plan`, plus header_align/entry_align
+---@param opts table  # same as `M.plan`, plus what `table_fmt.column_alignment` reads
 ---@return string[] lines
 ---@return Mkdn.TableWrapLayoutEntry[] layout
 ---@return Mkdn.TableWrapPlan colplan
 function M.render(parsed, opts)
   opts = opts or {}
   local colplan = M.plan(parsed, opts)
-  local by_idx = resolve_col_overrides(opts.col_overrides, parsed.rows[1], parsed.col_count)
-  local align_map = {}
-  for i, ov in pairs(by_idx) do
-    if ov.align then align_map[i] = ov.align end
-  end
+  local align = table_fmt.column_alignment(parsed, opts)
+  local style = opts.separator_style or parsed.separator_style
 
   -- Pass 1: wrap every row at the planned widths, but track the actual
   -- (possibly overflowing) max width per column -- a single unbreakable
@@ -294,7 +291,7 @@ function M.render(parsed, opts)
     -- Floor at the column minimum, not the planned width: a column capped at
     -- `max` whose wrapped lines are all narrower must shrink to them, or a
     -- second format measures the narrower text and shrinks it then.
-    effective[i] = colplan.mins[i]
+    effective[i] = math.max(colplan.mins[i], table_fmt.mark_width(align.marks[i], style))
   end
 
   local wrapped_rows = {}
@@ -331,26 +328,26 @@ function M.render(parsed, opts)
   local out, layout = {}, {}
 
   ---@param logical_index integer
-  ---@param default_align string
-  local function emit(logical_index, default_align)
+  ---@param by_col table<integer, string>
+  local function emit(logical_index, by_col)
     local entry = wrapped_rows[logical_index]
     for li = 1, entry.max_lines do
       local cells = {}
       for ci = 1, parsed.col_count do
         cells[ci] = entry.cells[ci][li] or ""
       end
-      out[#out + 1] = table_fmt.format_row(cells, effective, default_align, align_map)
+      out[#out + 1] = table_fmt.format_row(cells, effective, "left", by_col)
       layout[#layout + 1] =
         { logical_index = logical_index, is_continuation = li > 1, cont_index = li - 1 }
     end
   end
 
-  emit(1, opts.header_align or "left")
-  out[#out + 1] = table_fmt.gen_separator(effective, opts.separator_style or parsed.separator_style)
+  emit(1, align.header)
+  out[#out + 1] = table_fmt.gen_separator(effective, style, align.marks)
   layout[#layout + 1] =
     { logical_index = 0, is_continuation = false, cont_index = 0, separator = true }
   for ri = 2, #parsed.rows do
-    emit(ri, opts.entry_align or "left")
+    emit(ri, align.entry)
   end
 
   colplan.widths = effective

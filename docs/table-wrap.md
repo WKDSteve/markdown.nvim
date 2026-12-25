@@ -145,7 +145,7 @@ default.
 | `:MDTableFoldAll` | Fold every continuation block in the buffer |
 | `:MDTableProfile {compact\|docs\|wide}` | Load a named preset from `table.wrap_profiles` |
 | `:MDTableCol {inc\|dec} [n]` | Widen/narrow the column under the cursor by `n` (default 1); takes it from (or gives it to) the neighboring column, so the row's total width is preserved |
-| `:MDTableAlign {cycle\|left\|center\|right}` | Cycle (or set) the alignment of the column under the cursor |
+| `:MDTableAlign {cycle\|left\|center\|right}` | Cycle (or set) the alignment of the column under the cursor; written into the separator row (`:-:`), the other columns keep theirs |
 | `:MDTableFlavor {github\|loose}` | `github`: strict GFM (min 3-dash separator, spaced style); `loose`: no forced minimum |
 | `:MDTableLint` | Flag unequal cell counts, missing separators, empty header cells (`vim.diagnostic`, namespace `markdown_table`) |
 | `:MDTableFixMissingSeparator` | Insert a separator line after every table block missing one |

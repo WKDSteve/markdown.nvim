@@ -56,6 +56,8 @@ function M.render(tbl)
           mark = ":" .. ("-"):rep(math.max(w - 2, 1)) .. ":"
         elseif a == "right" then
           mark = ("-"):rep(math.max(w - 1, 1)) .. ":"
+        elseif (tbl.left_marked or {})[c] then
+          mark = ":" .. ("-"):rep(math.max(w - 1, 1))
         else
           mark = ("-"):rep(math.max(w, 1))
         end

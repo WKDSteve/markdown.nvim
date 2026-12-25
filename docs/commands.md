@@ -179,7 +179,12 @@ dependency-free reimplementation of the vim-table-mode essentials.
   itself.
 - **format** runs the self-contained GFM formatter on the table at the cursor /
   in scope. Defaults come from `config.table` (`header_align`, `entry_align`,
-  `col_overrides`) when the command args don't set them. `<leader>mtf` is the
+  `col_overrides`) when the command args don't set them. A column with alignment
+  colons (`:--`, `:-:`, `--:`) keeps them, and its cells follow them, unless the
+  call names an alignment: `left|center|right` and `cell=` count for the whole
+  table and turn the colons that are there, `skip=COL` leaves a column out. The
+  configured `header_align` / `entry_align` are for columns without colons, and
+  no colons are added there. `<leader>mtf` is the
   argument-less form of it (id `table_format`, see
   [keymaps.md](keymaps.md#tableview)).
 - **mode** turns on per-buffer *table mode*: after each edit inside a table it is

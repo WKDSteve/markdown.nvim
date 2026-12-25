@@ -215,8 +215,10 @@ local function build_lines_from_markdowntable(mt, overrides)
       sep_parts[i] = ":" .. string.rep("-", math.max(1, w - 2)) .. ":"
     elseif align == "right" then
       sep_parts[i] = string.rep("-", math.max(1, w - 1)) .. ":"
-    else
+    elseif (mt.left_marked or {})[i] then
       sep_parts[i] = ":" .. string.rep("-", math.max(1, w - 1))
+    else
+      sep_parts[i] = string.rep("-", math.max(1, w))
     end
   end
   table.insert(lines, "| " .. table.concat(sep_parts, " | ") .. " |")

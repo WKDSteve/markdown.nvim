@@ -51,6 +51,7 @@ function M.parse_table(lines, start_line)
   local tbl = {
     header = nil,
     alignments = {},
+    left_marked = {}, -- columns with `:--`: "left" like a plain `---`, but written back with its colon
     rows = {},
     start_line = start_line,
     end_line = start_line + 1, -- header + separator; body rows extend it
@@ -62,6 +63,7 @@ function M.parse_table(lines, start_line)
   for i, ac in ipairs(align_cells) do
     local token = ac.content or ac
     tbl.alignments[i] = parse_alignment(token)
+    tbl.left_marked[i] = trim(token):match("^:%-+$") ~= nil or nil
   end
 
   for idx = 3, #lines do
