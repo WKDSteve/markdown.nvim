@@ -58,23 +58,27 @@ function M.check()
   end
   local cfg = config.get()
 
-  local picker = cfg.links and cfg.links.picker
-  if vim.list_contains({ "hover_select", "select", "telescope", "fzf" }, picker) then
-    info("links picker: " .. picker)
-  else
-    warn(
-      ('links.picker is %q — expected "hover_select", "select", "telescope" or "fzf"'):format(
-        tostring(picker)
-      ),
-      { "Set links.picker to one of them in setup()" }
-    )
-  end
-  if picker == "telescope" or picker == "fzf" then
-    local has_pick, pick = pcall(require, "lib.nvim.pick")
-    if not (has_pick and type(pick.serves) == "function") then
-      warn(("lib.nvim.pick.serves not found: links.picker %q opens vim.ui.select"):format(picker), {
-        "Update lib.nvim",
-      })
+  for _, section in ipairs({ "links", "list" }) do
+    local name = section .. ".picker"
+    local picker = cfg[section] and cfg[section].picker
+    if vim.list_contains({ "hover_select", "select", "telescope", "fzf" }, picker) then
+      info(section .. " picker: " .. picker)
+    else
+      warn(
+        ('%s is %q — expected "hover_select", "select", "telescope" or "fzf"'):format(
+          name,
+          tostring(picker)
+        ),
+        { "Set " .. name .. " to one of them in setup()" }
+      )
+    end
+    if picker == "telescope" or picker == "fzf" then
+      local has_pick, pick = pcall(require, "lib.nvim.pick")
+      if not (has_pick and type(pick.serves) == "function") then
+        warn(("lib.nvim.pick.serves not found: %s %q opens vim.ui.select"):format(name, picker), {
+          "Update lib.nvim",
+        })
+      end
     end
   end
   info("links sanitize_on_save: " .. tostring(not cfg.links or cfg.links.sanitize_on_save ~= false))

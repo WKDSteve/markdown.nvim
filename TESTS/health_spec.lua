@@ -52,35 +52,44 @@ return function(H)
   ok(says(report.info, "links sanitize_on_save"), "config sanity is reported")
   ok(says(report.info, "fenced_scope"), "fenced_scope status is reported")
 
-  -- links.picker sanity: a bad value warns, a good one is informational only.
-  require("markdown.config").setup({ links = { picker = "bogus" } })
-  report = checkhealth()
-  ok(says(report.warn, "links.picker"), "an invalid links.picker value is warned about")
+  -- links.picker and list.picker: a bad value warns, a good one is informational only.
+  for _, section in ipairs({ "links", "list" }) do
+    local name = section .. ".picker"
+    -- "auto" is a value of table.list.picker only
+    for _, picker in ipairs({ "bogus", "auto" }) do
+      require("markdown.config").setup({ [section] = { picker = picker } })
+      report = checkhealth()
+      ok(says(report.warn, name .. ' is "' .. picker), name .. ": warned about " .. picker)
+      eq(#report.warn, 1, name .. ": and about nothing else")
+    end
 
-  for _, picker in ipairs({ "hover_select", "select", "telescope", "fzf" }) do
-    require("markdown.config").setup({ links = { picker = picker } })
+    for _, picker in ipairs({ "hover_select", "select", "telescope", "fzf" }) do
+      require("markdown.config").setup({ [section] = { picker = picker } })
+      report = checkhealth()
+      ok(says(report.info, section .. " picker: " .. picker), name .. ": " .. picker .. " is valid")
+      ok(not says(report.warn, name .. " is"), name .. ": " .. picker .. " is not warned about")
+    end
+    require("markdown.config").setup({ [section] = { picker = "select" } })
     report = checkhealth()
-    ok(says(report.info, "links picker: " .. picker), picker .. " is valid and reported as info")
-    ok(not says(report.warn, "links.picker is"), picker .. " is not warned about")
-  end
-  require("markdown.config").setup({ links = { picker = "select" } })
-  report = checkhealth()
-  eq(#report.warn, 0, "a valid links.picker value: no warning at all")
+    eq(#report.warn, 0, name .. ": a valid value, no warning at all")
 
-  -- telescope and fzf are opened by lib.nvim.pick, an older lib.nvim cannot
-  do
+    -- telescope and fzf are opened by lib.nvim.pick, an older lib.nvim cannot
     local pick = require("lib.nvim.pick")
     local serves = pick.serves
     for _, picker in ipairs({ "telescope", "fzf", "select" }) do
-      require("markdown.config").setup({ links = { picker = picker } })
+      require("markdown.config").setup({ [section] = { picker = picker } })
       pick.serves = nil
-      local old = says(checkhealth().warn, "lib.nvim.pick.serves not found")
-      eq(old, picker ~= "select", picker .. ": a lib.nvim without pick.serves")
+      local old = says(checkhealth().warn, "lib.nvim.pick.serves not found: " .. name)
+      eq(old, picker ~= "select", name .. " " .. picker .. ": a lib.nvim without pick.serves")
       pick.serves = function() return true end
-      ok(not says(checkhealth().warn, "lib.nvim.pick.serves"), picker .. ": and one that has it")
+      ok(
+        not says(checkhealth().warn, "lib.nvim.pick.serves"),
+        name .. " " .. picker .. ": and one that has it"
+      )
     end
     pick.serves = serves
   end
+  require("markdown.config").setup({})
 
   -- fenced_scope disabled is reported distinctly from enabled.
   require("markdown.config").setup({ fenced_scope = { enable = false } })
