@@ -301,14 +301,16 @@ require("markdown").setup({
   -- last-resort fallback; re-derived on every ColorScheme event). text_bg =
   -- "dimm" (the default) gives the whole quoted line a VS Code-style
   -- background — 20% of marker_fg mixed toward black, filled as far as
-  -- `width` says (below) — set to a hex color or nil to override/disable.
+  -- `width` says (below) — set to a color to override, or to false for no
+  -- background. A color is a name, "#rrggbb", "NONE" or an RGB number; a wrong
+  -- type or an unknown color is reported and replaced by the default.
   -- width: "block" (default) = as wide as the widest line of the contiguous
   -- `>` block, "line" = only behind each line's own text, "window" = to the
   -- window edge, <n> = at least n display columns.
   blockquote_hl = {
     marker_fg   = "#6A9955", -- color for the > token; false = colorscheme-derived
     text_fg     = "#7EE787", -- text after >; false = colorscheme-derived
-    text_bg     = "dimm",
+    text_bg     = "dimm", -- or a color; false = no background
     text_bold   = true,
     text_italic = false,
     width       = "block",
