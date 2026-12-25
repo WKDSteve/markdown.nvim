@@ -564,7 +564,9 @@ return function(H)
       local buf = H.scratch("markdown")
       local captured
       local saved = package.loaded["markdown.util.platform"]
-      package.loaded["markdown.util.platform"] = { open = function(p) captured = p end }
+      local os_name = require("markdown.util.platform").os
+      package.loaded["markdown.util.platform"] =
+        { os = os_name, open = function(p) captured = p end }
 
       escalate_on(buf, tmp .. "/sub")
       ok(
@@ -579,7 +581,9 @@ return function(H)
       local buf = H.scratch("markdown")
       local captured
       local saved = package.loaded["markdown.util.platform"]
-      package.loaded["markdown.util.platform"] = { open = function(p) captured = p end }
+      local os_name = require("markdown.util.platform").os
+      package.loaded["markdown.util.platform"] =
+        { os = os_name, open = function(p) captured = p end }
 
       escalate_on(buf, "https://example.com/a?b=c")
       eq(captured, "https://example.com/a?b=c", "escalate: url hands platform.open the raw url")

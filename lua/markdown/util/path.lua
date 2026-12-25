@@ -14,12 +14,15 @@
 ---
 --- Cross-platform primitives (Windows-drive detection, cwd, OS-native separator
 --- output) are delegated to lib.nvim when present, with inline fallbacks so the
---- plugin still works standalone. `.`/`..` collapse is done here — lib.nvim's
---- separator helpers intentionally do not touch path segments.
+--- plugin still works standalone.
+---
+--- A path that a document leads to on another computer is never looked at here (`markdown.util.share`): it comes back as
+--- if nothing were there, and the caller that opens it on a key asks first and resolves again with the answer.
 
 local M = {}
 
 local uv = vim.uv or vim.loop
+local share = require("markdown.util.share")
 
 -- Soft dependency on lib.nvim's cross-platform helpers (see [[lib-nvim-dependency]]).
 local function optional(mod)
@@ -33,6 +36,10 @@ local lib_cwd = optional("lib.nvim.cross.fs._cwd")
 local lib_sep_norm = optional("lib.nvim.cross.fs.separators.normalize")
 local lib_unify = optional("lib.nvim.cross.fs.separators.unify_slashes")
 local lib_collapse = optional("lib.nvim.cross.fs.separators.collapse_dots")
+-- an older lib.nvim makes `/server/x` of the share `//server/share/../x`: then the copy below does it
+if lib_collapse and lib_collapse("//s/s/../x", { win = true }) ~= "//s/s/x" then
+  lib_collapse = nil
+end
 local lib_expand_path = optional("lib.nvim.cross.fs.expand_path")
 
 --- Expand `~` and environment variables in a path, and nothing else.
@@ -87,8 +94,7 @@ local function to_os(p)
     local ok, r = pcall(lib_sep_norm, p)
     if ok and type(r) == "string" then return r end
   end
-  -- Fallback: package.config's first char is the OS path separator.
-  if package.config:sub(1, 1) == "\\" then return (p:gsub("/", "\\")) end
+  if share.is_windows() then return (p:gsub("/", "\\")) end
   return p
 end
 
@@ -108,23 +114,31 @@ local function is_absolute(p) return p:match("^/") ~= nil or has_drive(p) end
 
 --- Collapse `.`/`..` segments and repeated separators; returns slash form.
 --- Keeps a leading `/` (POSIX root) and a `C:` drive prefix intact, and never
---- pops past either of them. Delegates to lib.nvim; the inline fallback mirrors
+--- pops past either of them. On Windows the same goes for the `//server/share` of
+--- a path on a share. Delegates to lib.nvim; the inline fallback mirrors
 --- `lib.nvim.cross.fs.separators.collapse_dots` exactly.
 ---@param p string
 ---@return string
 -- luacheck: push ignore 542 -- deliberately empty branches below (self-documenting no-ops)
 local function collapse(p)
-  if lib_collapse then return lib_collapse(p) end
   p = to_slashes(p)
-  local leading = p:match("^/") and "/" or ""
+  local on_share = p:find("^//+[^/]") ~= nil and share.is_windows()
+  if lib_collapse then return lib_collapse(p, { win = on_share }) end
+  local leading = on_share and "//" or p:match("^/") and "/" or ""
+  -- how many segments behind `//` stay: the server and the share, or a device path (`//?/C:`, `//?/UNC/server/share`)
+  local pinned = not on_share and 0 or p:lower():match("^//+[?.]/+unc/") and 4 or 2
   local segs = {}
   for seg in p:gmatch("[^/]+") do
-    if seg == "." then
+    if seg == "." and on_share and #segs == 0 then
+      segs[1] = seg
+    elseif seg == "." then
       -- drop
     elseif seg == ".." then
       local top = segs[#segs]
       if top and top:match("^%a:$") then
         -- at a Windows drive root ('C:'): '..' is a no-op, drop it
+      elseif on_share and #segs <= pinned then
+        -- at the share: '..' is a no-op, drop it
       elseif #segs > 0 and top ~= ".." then
         table.remove(segs)
       elseif leading == "" then
@@ -176,6 +190,11 @@ local function candidate_bases(first_base)
   return require("lib.lua.tables").dedup_list(bases)
 end
 
+---@param base string
+---@param p string
+---@return string
+local function join(base, p) return (base:gsub("/$", "")) .. "/" .. p end
+
 --- On a non-Windows host, a literal `C:/...` prefix (e.g. a link authored on
 --- Windows, opened on POSIX) has no filesystem meaning. When the path as
 --- written doesn't exist, retry with the drive prefix stripped and treated
@@ -183,7 +202,7 @@ end
 ---@param collapsed string  Already-collapsed, slash-form absolute path.
 ---@return string
 local function drive_fallback_if_exists(collapsed)
-  if package.config:sub(1, 1) == "\\" then return collapsed end
+  if share.is_windows() then return collapsed end
   if not has_drive(collapsed) then return collapsed end
   local stripped = "/" .. (collapsed:gsub("^%a:/?", ""))
   if uv.fs_stat(stripped) then return stripped end
@@ -194,14 +213,17 @@ end
 ---@internal
 ---@param target string
 ---@param first_base? string
+---@param yes? string  See `markdown.util.share`.
 ---@return string
-local function expand_target(target, first_base)
+local function expand_target(target, first_base, yes)
   local plain = to_slashes(target)
   local expanded = to_slashes(expand_path(plain))
   if expanded == plain or plain:match("^~") then return expanded end
-  if is_absolute(plain) then return uv.fs_stat(plain) and plain or expanded end
+  if is_absolute(plain) then
+    return share.stat(collapse(plain), first_base, yes) and plain or expanded
+  end
   for _, base in ipairs(candidate_bases(first_base)) do
-    if uv.fs_stat(collapse(base .. "/" .. plain)) then return plain end
+    if share.stat(collapse(join(base, plain)), first_base, yes) then return plain end
   end
   return expanded
 end
@@ -220,13 +242,15 @@ end
 --- The absolute path for `p`: under its literal name when that exists (`100%41.md` is a file name too), else decoded.
 ---@internal
 ---@param p string
+---@param first_base? string
+---@param yes? string
 ---@return string path
 ---@return boolean exists
-local function on_disk(p)
+local function on_disk(p, first_base, yes)
   local literal = collapse(p)
-  if uv.fs_stat(literal) then return literal, true end
+  if share.stat(literal, first_base, yes) then return literal, true end
   local decoded = collapse(M.percent_decode(p))
-  return decoded, decoded ~= literal and uv.fs_stat(decoded) ~= nil
+  return decoded, decoded ~= literal and share.stat(decoded, first_base, yes) ~= nil
 end
 
 --- One spelling per folder, to ask whether one absolute path lies in another (for "is it the same file" there is
@@ -238,9 +262,9 @@ end
 function M.key(p)
   p = collapse(to_slashes(p))
   local dir, name = p:match("^(.*)/([^/]+)$")
-  local real = dir and uv.fs_realpath(dir == "" and "/" or dir)
+  local real = dir and not share.foreign(p) and uv.fs_realpath(dir == "" and "/" or dir)
   if real then p = to_slashes(real):gsub("/$", "") .. "/" .. name end
-  if vim.fn.has("win32") == 1 or vim.fn.has("mac") == 1 then p = p:lower() end
+  if share.is_windows() or vim.fn.has("mac") == 1 then p = p:lower() end
   return p
 end
 
@@ -255,20 +279,20 @@ function M.same_file(p)
   ---@return string
   local function real_folder(q)
     local dir, name = q:match("^(.*)/([^/]+)$")
-    local real = dir and uv.fs_realpath(dir == "" and "/" or dir)
+    local real = dir and not share.foreign(q) and uv.fs_realpath(dir == "" and "/" or dir)
     return real and (to_slashes(real):gsub("/$", "") .. "/" .. name) or q
   end
   p = collapse(to_slashes(p))
-  local name, wanted, stat = lower(vim.fs.basename(p)), real_folder(p), uv.fs_stat(p)
+  local name, wanted, stat = lower(vim.fs.basename(p)), real_folder(p), share.stat(p)
   local folded = lower(wanted)
-  local folds = vim.fn.has("win32") == 1 or vim.fn.has("mac") == 1
+  local folds = share.is_windows() or vim.fn.has("mac") == 1
   return function(other)
     other = collapse(to_slashes(other))
     if lower(vim.fs.basename(other)) ~= name then return false end
     other = real_folder(other)
     if other == wanted then return true end
     if lower(other) ~= folded then return false end
-    local st = stat and uv.fs_stat(other)
+    local st = stat and share.stat(other)
     if stat and st then return st.ino == stat.ino and st.dev == stat.dev end
     return folds
   end
@@ -296,18 +320,21 @@ end
 --- against an explicit base directory list (see `candidate_bases`).
 ---@param target string
 ---@param first_base? string
+---@param yes? string
 ---@return string|nil path
-local function resolve_impl(target, first_base)
+local function resolve_impl(target, first_base, yes)
   if not target or target == "" then return nil end
   if target:match("^%w[%w+.%-]*://") then return target end
 
-  local expanded = expand_target(target, first_base)
+  local expanded = expand_target(target, first_base, yes)
 
-  if is_absolute(expanded) then return to_os(drive_fallback_if_exists((on_disk(expanded)))) end
+  if is_absolute(expanded) then
+    return to_os(drive_fallback_if_exists((on_disk(expanded, first_base, yes))))
+  end
 
   local first
   for _, base in ipairs(candidate_bases(first_base)) do
-    local cand, exists = on_disk(base .. "/" .. expanded)
+    local cand, exists = on_disk(join(base, expanded), first_base, yes)
     if not first then first = cand end
     if exists then return to_os(cand) end
   end
@@ -321,8 +348,9 @@ end
 --- the first that exists on disk wins. If none exist, the buffer-relative
 --- candidate is returned so the caller can notify with a clean path.
 ---@param target string
+---@param yes? string  What the user agreed to when asked about another computer (`markdown.util.share`).
 ---@return string|nil path  Resolved path, original URL, or nil for empty input.
-function M.resolve(target) return resolve_impl(target, nil) end
+function M.resolve(target, yes) return resolve_impl(target, nil, yes) end
 
 --- Like `M.resolve`, but resolves relative targets against `base_dir` first
 --- (instead of the current buffer's directory) before falling back to cwd.
@@ -351,12 +379,12 @@ function M.resolve_traced(target, base_dir)
 
   local expanded = expand_target(target, base_dir)
   if is_absolute(expanded) then
-    return to_os(drive_fallback_if_exists((on_disk(expanded)))), nil, true
+    return to_os(drive_fallback_if_exists((on_disk(expanded, base_dir)))), nil, true
   end
 
   local first, first_base
   for _, base in ipairs(candidate_bases(base_dir)) do
-    local cand, exists = on_disk(base .. "/" .. expanded)
+    local cand, exists = on_disk(join(base, expanded), base_dir)
     if not first then
       first, first_base = cand, base
     end
@@ -383,6 +411,10 @@ end
 function M.relative_to(base_dir, target_path)
   local b = M.literal(base_dir)
   local t = M.literal(target_path)
+
+  -- between two shares, or a share and a drive, no `..` leads
+  local from, to = b:match("^//[^/]+/[^/]+"), t:match("^//[^/]+/[^/]+")
+  if (from or ""):lower() ~= (to or ""):lower() then return t end
 
   if lib_relpath then
     local ok, rel = pcall(lib_relpath, t, b)

@@ -27,6 +27,7 @@
 
 local link_scan = require("markdown.core.link_scan")
 local path = require("markdown.util.path")
+local share = require("markdown.util.share")
 local file_refs = require("markdown.core.file_refs")
 local notify = require("markdown.util.notify").create("[markdown.core.link_delete]")
 
@@ -77,18 +78,19 @@ function M.candidate(line, lnum)
   local links = link_scan.from_line(line or "", lnum or 1)
   if #links == 0 then return nil, nil end
 
-  local saw_file_target = false
+  local saw_file_target, saw_foreign = false, false
 
   for _, link in ipairs(links) do
     if link.kind ~= "url" and not is_non_file(link.target) then
       local target_path = split_fragment(link.target)
       -- a file may be called `a#b.md`: then `a` is not the one to delete
       local whole = path.resolve(link.target)
-      if whole and uv.fs_stat(whole) then target_path = link.target end
+      if share.stat(whole) then target_path = link.target end
       if not is_non_file(target_path) then
         saw_file_target = true
         local resolved = path.resolve(target_path)
-        local stat = resolved and uv.fs_stat(resolved) or nil
+        if share.foreign(resolved) then saw_foreign = true end
+        local stat = share.stat(resolved)
         if stat and stat.type == "file" then
           return {
             link = link,
@@ -102,6 +104,7 @@ function M.candidate(line, lnum)
     end
   end
 
+  if saw_foreign then return nil, "the file is on another computer and was left alone" end
   if saw_file_target then return nil, "no link on this line points at a file that exists" end
   return nil, nil
 end
