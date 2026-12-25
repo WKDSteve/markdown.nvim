@@ -1,6 +1,10 @@
 -- markdown_unc_probe.lua -- what markdown.nvim makes of link and image targets when the document lies on a share.
 --
---   nvim -n -i NONE --headless -u NONE -l markdown_unc_probe.lua <markdown.nvim> <lib.nvim> [<hover.nvim>]
+--   nvim -n -i NONE --headless -u NONE -l markdown_unc_probe.lua <markdown.nvim> <lib.nvim> [<hover.nvim>] [--answer=yes]
+--
+-- There is no user interface here, so markdown.nvim asks nobody before it goes to another computer, and opens nothing
+-- there. `--answer=yes` plays an interface and answers that question with yes: the column "question" names the computer
+-- it was asked with, and QUESTION(...) stands among the lookups at its place in the order.
 --
 -- Nothing is looked up, neither on a disk nor in the network: every function that would is replaced BEFORE a module of
 -- the plugins is loaded, writes down what it was asked, and answers from the table of cases. The only files read are the
@@ -10,9 +14,19 @@
 -- it is the same but for upper/lower case and the direction of the slashes; `/nas/share/x` is NOT `//nas/share/x`.
 
 local out = function(s) io.stdout:write(s, "\n") end
-local md, lib, hover = arg[1], arg[2], arg[3]
-if not md or not lib then
-  out("usage: nvim -n -i NONE --headless -u NONE -l markdown_unc_probe.lua <markdown.nvim> <lib.nvim> [<hover.nvim>]")
+local roots, answer_yes, unknown = {}, false, false
+for _, a in ipairs(arg) do
+  if a == "--answer=yes" then
+    answer_yes = true
+  elseif a:match("^%-%-") then
+    unknown = true
+  else
+    roots[#roots + 1] = a
+  end
+end
+local md, lib, hover = roots[1], roots[2], roots[3]
+if not md or not lib or unknown then
+  out("usage: nvim -n -i NONE --headless -u NONE -l markdown_unc_probe.lua <markdown.nvim> <lib.nvim> [<hover.nvim>] [--answer=yes]")
   os.exit(2)
 end
 
@@ -152,11 +166,29 @@ for _, root in ipairs({ md, lib, hover }) do
   package.path = root .. "/lua/?.lua;" .. root .. "/lua/?/init.lua;" .. package.path
 end
 local silent = function() end
+-- the question before another computer is looked at: the names it was asked with, and whether nobody could be asked
+local questions, nobody = {}, false
 package.loaded["markdown.util.notify"] = {
   create = function()
-    return { info = silent, warn = silent, error = silent, debug = silent }
+    return {
+      info = silent,
+      warn = function(text) nobody = nobody or tostring(text):find("nobody can be asked", 1, true) ~= nil end,
+      error = silent,
+      debug = silent,
+    }
   end,
 }
+if answer_yes then
+  vim.api.nvim_list_uis = function() return { {} } end
+  package.loaded["lib.nvim.ui.dialog"] = {
+    yesno = function(question, _, cb)
+      local name = question:match("computer: ([^\n]*)") or question:gsub("\n", " ")
+      questions[#questions + 1] = name
+      note("QUESTION", name)
+      cb(true)
+    end,
+  }
+end
 -- the question before a program starts, and the opener behind it: written down as the end of the road
 local opened
 package.loaded["markdown.util.ask_program"] = {
@@ -221,26 +253,28 @@ out(("Neovim %d.%d.%d%s | %s %s | has win32 = %d | shellslash = %s | separator %
   v.major, v.minor, v.patch, v.prerelease and " (prerelease)" or "", u.sysname, u.release, real_fn.has("win32"),
   tostring(real_fn.exists("+shellslash") == 1 and vim.o.shellslash), package.config:sub(1, 1), tostring(with_lib)
 ))
+out("the question about another computer: " .. (answer_yes and "answered with yes" or "no user interface, nobody is asked"))
 out("lookups while the modules were loaded: " .. (#load_asked == 0 and "none" or table.concat(load_asked, "; ")))
 
 local wrong = {}
 ---@param title string
----@param run fun(target: string, dir: string): string, string
+---@param run fun(target: string, dir: string): string, string, string?
 local function table_of(title, run)
   out("\n## " .. title .. "\n")
-  out("| document in | target | | path made | meant | found | lookups |")
-  out("|---|---|---|---|---|---|---|")
+  out("| document in | target | | path made | meant | found | question | lookups |")
+  out("|---|---|---|---|---|---|---|---|")
   local n = 0
   for _, dir in ipairs(docs) do
     for _, t in ipairs(targets) do
       -- the project folder is the working directory, spelled as the document
       case = { asked = {}, dir = dir, cwd = (dir:gsub("[/\\]docs$", "")) }
       case.exists = meant(dir, t.means or t[2])
-      local ok, made, found = pcall(run, t[2], dir)
+      local ok, made, found, question = pcall(run, t[2], dir)
       if not ok then made, found = "ERROR " .. tostring(made), "no" end
       if found ~= "yes" then n = n + 1 end
-      out(("| %s | %s | %s | %s | %s | %s | %s |"):format(
+      out(("| %s | %s | %s | %s | %s | %s | %s | %s |"):format(
         dir, t[2], t[1], tostring(made), case.exists, found == "yes" and "yes" or "**" .. found .. "**",
+        ok and question or "none",
         #case.asked == 0 and "none" or table.concat(case.asked, "<br>")
       ))
     end
@@ -249,20 +283,30 @@ local function table_of(title, run)
 end
 
 table_of("handler/file.lua and handler/image.lua (util/path.lua), up to the opener", function(target)
+  local function question()
+    local text = #questions > 0 and table.concat(questions, ", ") or nobody and "nobody to ask" or "none"
+    questions, nobody = {}, false
+    return text
+  end
+  question()
   opened = nil
   file.open("[x](" .. target .. ")")
-  local by_file, asked = opened, case.asked
+  local by_file, asked, question_file = opened, case.asked, question()
   opened, case.asked = nil, {}
   image.open("![x](" .. target .. ")")
-  local by_image, asked_image = opened, case.asked
+  local by_image, asked_image, question_image = opened, case.asked, question()
   case.asked = {}
   local made, made_image = file.resolve(target), image.resolve(target)
   case.asked = asked
+  -- after a yes the target is resolved again, and may be another path then
+  if question_file ~= "none" then made = by_file or made end
+  if question_image ~= "none" then made_image = by_image or made_image end
+  if question_file ~= question_image then question_file = ("file: %s, image: %s"):format(question_file, question_image) end
   if made ~= made_image or by_file ~= by_image or not vim.deep_equal(asked, asked_image) then
     made = ("file: %s, image: %s"):format(tostring(made), tostring(made_image))
     for _, a in ipairs(asked_image) do asked[#asked + 1] = "image: " .. a end
   end
-  return made, by_file ~= nil and by_image ~= nil and "yes" or "no"
+  return made, by_file ~= nil and by_image ~= nil and "yes" or "no", question_file
 end)
 
 table_of("candidate_bases, through resolve_traced (references, renames)", function(target, dir)
