@@ -26,7 +26,8 @@ require("markdown").setup({
   -- After toggling bold: keep the inner text selected (not the asterisks)
   keep_inner_selection   = true,
 
-  -- Protect H1 from being shifted down
+  -- true: a heading shift never turns a lower heading into an H1 (<C-Left> leaves
+  -- an H2 as it is). An existing H1 can still be turned into plain text.
   protect_h1             = false,
 
   -- Heading navigation. fences = true: <C-p>/<C-f>/[[/]] also stop on a
@@ -351,9 +352,10 @@ maximum = 40 } } }`) is dropped before the merge and reported via
 `notify.warn`, with a "did you mean" hint when a known key is close enough —
 it never silently sits next to the real option it was meant to override. A
 recognised key with an invalid-typed or out-of-range value (`progress_style`,
-`table.header_align`/`entry_align`, `toc.min_level`/`max_level`/
-`anchor_separator`, `heading_format.capitalize`) degrades to its default the
-same way, also reported. Both kinds are repeated by `:checkhealth markdown`.
+most of `table` and `render`, `blockquote_hl`, `hover.max_lines`,
+`refs.debounce_ms`, `toc.min_level`/`max_level`/`anchor_separator`,
+`heading_format.capitalize`) degrades to its default the same way, also
+reported. Both kinds are repeated by `:checkhealth markdown`.
 The one exception is `hover`: it is handed to hover.nvim as it is, so key names
 inside it are not checked (see `docs/hover.md`).
 

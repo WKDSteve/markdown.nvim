@@ -126,7 +126,9 @@ On FileType events matching markdown / mdx / md, the plugin installs:
   * TableView keymaps and commands (see |markdown.nvim-tableview|)
 
 Already-open Markdown buffers are also covered: the plugin applies its
-keymaps and commands to every loaded buffer whose `filetype` matches.
+editing keymaps and commands to every loaded buffer whose `filetype` matches.
+The TableView keymaps and commands and the fold options are installed with a
+buffer's next FileType event (`:set filetype=markdown`, `:edit`).
 
 ==============================================================================
 5. CONFIGURATION                                   *markdown.nvim-config*
@@ -212,8 +214,9 @@ GitHub-only, not duplicated into this helpfile.
   region.
 
 `protect_h1`
-  When `true`, heading shift operations refuse to move H1 further up (i.e.,
-  H1 cannot become plain text via `<C-Left>`). H2+ shifting is unaffected.
+  When `true`, a heading shift never turns a lower heading into an H1:
+  `<C-Left>` leaves an H2 as it is, and a larger count stops at H2. It does
+  not protect an existing H1, which still becomes plain text via `<C-Left>`.
 
 `nav.fences`
   When `true` (default), `<C-p>`/`<C-f>` and `[[`/`]]` stop on a fenced
@@ -229,9 +232,10 @@ GitHub-only, not duplicated into this helpfile.
   Markdown buffers, overriding the default Vim `zf` operator.
 
 `enable_autocmds`
-  When `false`, the FileType autocmd installs no keymaps, buffer commands or
-  fold options. For the keys call
-  `require("markdown.bindings.keymaps").apply(bufnr)` yourself.
+  When `false`, the FileType autocmd installs no editing keymaps, no
+  `:Markdown` command, no buffer commands and no fold options. The TableView
+  keys and commands follow the `tableview` feature instead. For the editing
+  keys call `require("markdown.bindings.keymaps").apply(bufnr)` yourself.
 
 `enable_keymaps`
   When `false`, none of the default editing keys is mapped. The TableView keys
@@ -562,6 +566,17 @@ first one listed wins). csv / tsv / json are standalone and only used by `conver
 `table.render` configures the virtual grid (`enabled`, `border`, `cursor`,
 `pad`, `min_width`, `max_width`, `row_separator`, `debounce_ms`).
 
+`table.truncate` configures the display-only cut of over-wide cells (see
+|:Markdown-table|): `enabled` (default false, true turns it on for every
+markdown buffer), `max` (widest column shown, default 40), `marker` (one
+character, default "…") and `popup`. `table.popup` (default true) shows the
+full text of a cell in a float on |CursorHold|; `table.popup = false` or
+`table.truncate.popup = false` turns that off.
+
+`table.list` configures `:Markdown table list`: `picker` ("auto", default, or
+"builtin") and `style` of the "table only" preview ("grid", default, or
+"markdown").
+
 `table.wrap` / `table.wrap_profiles` configure the `:MDTable*` width-limited
 wrapping command family; see |markdown.nvim-mdtable| for the full option
 list, per-table directive syntax, and API hooks.
@@ -745,7 +760,8 @@ Notes:
   * In visual mode (multi-line): only existing headings are modified;
     plain text lines are skipped.
   * Lines inside fenced code blocks are never modified.
-  * If `protect_h1 = true`, H1 headings cannot be shifted further.
+  * If `protect_h1 = true`, no heading is shifted up to H1 (an existing H1
+    can still be turned into plain text).
 
 ------------------------------------------------------------------------------
 6.3 Folding                                 *markdown.nvim-keymaps-fold*
@@ -795,6 +811,9 @@ you are notified and asked whether to fix them right away.
   mj               n     Jump to anchor under cursor
   <leader>mx       n     Step the checkbox of the cursor line
   <C-CR> <S-CR>    n     The same (needs a terminal with CSI-u / Kitty keys)
+
+A `<2-LeftMouse>` or `<C-LeftMouse>` on a heading (ATX or Setext) toggles its
+fold instead.
 
 Dispatch priority:
   1. Markdown `(#anchor)` link inside a TOC block or list line.
@@ -1191,6 +1210,12 @@ is deleted.
   While on, the table under the cursor is re-aligned automatically after each
   edit (debounced, on InsertLeave / TextChanged), reusing the `format`
   alignment. Also mapped to <leader>tvm.
+
+:Markdown table truncate [on|off|toggle|show]
+
+  Cut over-wide cells on screen (the text stays in the file, the tail is
+  concealed behind `table.truncate.marker`). `show` opens a popup with the
+  full text of the cell under the cursor. `<leader>mtu` toggles it.
 
 :Markdown table render [on|off|toggle]
 
@@ -1632,7 +1657,9 @@ itself. `reopen` as argument opens a new tab.
 ==============================================================================
 9. FOLD EXPRESSION                              *markdown.nvim-foldexpr*
 
-To enable fold support, add to your config (or use an ftplugin): >
+The plugin sets the fold options itself for Markdown buffers (feature `fold`,
+and `enable_autocmds` not `false`). To set them yourself instead, add to your
+config (or use an ftplugin): >
 
   vim.opt_local.foldmethod = "expr"
   vim.opt_local.foldexpr   = "v:lua.require('markdown').foldexpr(v:lnum)"
@@ -1700,6 +1727,12 @@ top-level module:
 `require("markdown").handle_cursor_action()`
 
   Dispatch the cursor-action handler (anchor / image / URL / file).
+
+Further functions: `hover()`, `hover_hide()`, `hover_escalate()` (see
+|markdown.nvim-config-hover|), `apply_headline_separators([bufnr [, opts]])`,
+`find_references(path [, opts])`, `find_references_async(path, opts, cb)`,
+`retarget(ref, new_path)` and the table `actions` (see
+|markdown.nvim-keymaps|).
 
 Sub-modules can be imported individually, e.g.: >
 
