@@ -16,16 +16,21 @@ local M = {}
 ---@param items T[]
 ---@param opts Mkdn.PickerOpts
 ---@param on_choose fun(item: T)
-local function select_builtin(items, opts, format, on_choose)
+---@param on_cancel fun()
+local function select_builtin(items, opts, format, on_choose, on_cancel)
   vim.ui.select(items, {
     prompt = opts.prompt or "Select",
     format_item = format,
   }, function(choice)
-    if choice then on_choose(choice) end
+    if choice ~= nil then
+      on_choose(choice)
+    else
+      on_cancel()
+    end
   end)
 end
 
-local function select_hover(items, opts, format, on_choose)
+local function select_hover(items, opts, format, on_choose, on_cancel)
   local ok, kit = pcall(require, "ui.kit")
   if ok and kit and type(kit.select) == "function" then
     local labels = {}
@@ -40,6 +45,7 @@ local function select_hover(items, opts, format, on_choose)
         local chosen = items[idx]
         if chosen then on_choose(chosen) end
       end,
+      on_cancel = on_cancel,
     })
     return true
   end
@@ -60,7 +66,7 @@ local told = false
 --- The backends of other plugins, through `lib.nvim.pick`: that very engine or none.
 ---@param backend string
 ---@return boolean taken  false: the caller asks vim.ui.select
-local function select_engine(backend, items, opts, format, on_choose)
+local function select_engine(backend, items, opts, format, on_choose, on_cancel)
   local plugin = PLUGINS[backend]
   local has_pick, pick = pcall(require, "lib.nvim.pick")
   local by_name = has_pick and type(pick.serves) == "function"
@@ -90,12 +96,16 @@ local function select_engine(backend, items, opts, format, on_choose)
     format = function(item) return { { format(item) } } end,
     marks = false,
     on_select = function(item) on_choose(item) end,
+    on_cancel = on_cancel,
   })
-  if not handle then notify.error("the picker did not open: " .. tostring(reason)) end
+  if not handle then
+    notify.error("the picker did not open: " .. tostring(reason))
+    on_cancel()
+  end
   return true
 end
 
---- Present `items` and invoke `on_choose` with the picked item.
+--- Present `items` and invoke `on_choose` with the picked item, or `opts.on_cancel` when none was picked.
 ---@generic T
 ---@param items T[]
 ---@param opts Mkdn.PickerOpts
@@ -106,17 +116,18 @@ function M.select(items, opts, on_choose)
 
   local format = opts.format or tostring
   local backend = opts.backend or "hover_select"
+  local on_cancel = opts.on_cancel or function() end
 
   if backend == "hover_select" then
-    if select_hover(items, opts, format, on_choose) then return end
+    if select_hover(items, opts, format, on_choose, on_cancel) then return end
     -- lib.nvim missing → fall through to vim.ui.select
   elseif PLUGINS[backend] then
-    if select_engine(backend, items, opts, format, on_choose) then return end
+    if select_engine(backend, items, opts, format, on_choose, on_cancel) then return end
   elseif backend ~= "select" then
     notify.warn(string.format("unknown picker backend %q, falling back to vim.ui.select", backend))
   end
 
-  select_builtin(items, opts, format, on_choose)
+  select_builtin(items, opts, format, on_choose, on_cancel)
 end
 
 return M

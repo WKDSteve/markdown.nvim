@@ -77,6 +77,20 @@ return {
     { input = "<CR>" },
     { wait = [[_G.at("doc.md", 5, 0)]], timeout = 5000, note = "a choice jumps to the heading" },
 
+    { lua = [[vim.cmd("Markdown list")]] },
+    { wait = LISTED("Zwölf"), timeout = 15000 },
+    {
+      lua = [[local buf = vim.fn.bufnr("doc.md")
+      vim.api.nvim_buf_set_lines(buf, 0, 0, false, { "new", "" })]],
+      note = "two lines come above while the list is open",
+    },
+    { wait = [[vim.wait(300, function() return false end) or true]] },
+    { input = "Zw" },
+    { wait = GONE("One"), timeout = 5000 },
+    { input = "<CR>" },
+    { wait = [[_G.at("doc.md", 7, 0)]], timeout = 5000, note = "the jump follows the heading" },
+    { lua = [[vim.cmd("silent undo")]] },
+
     { lua = [[vim.cmd("Markdown links show")]], note = "the links" },
     { wait = LISTED("(b.md)"), timeout = 15000 },
     { wait = [[vim.wait(300, function() return false end) or true]] },

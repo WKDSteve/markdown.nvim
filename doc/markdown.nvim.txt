@@ -1235,6 +1235,8 @@ is deleted.
   a directory) in a picker: `file:line  header  (n rows)`, jump to the one you
   choose. With pickers.nvim the preview switches between the file and the
   table alone with <M-c>. Also `:TableViewList`, <leader>mtl.
+  The jump follows the table when lines were added or removed above it while
+  the list was open; when its first line is gone, a message says so.
 
 :Markdown table convert [from=auto|gfm|org|box|grid|psql|rst|wiki|asciidoc|latex|html|csv|tsv|json] [to=gfm|org|box|grid|psql|rst|wiki|asciidoc|latex|html|csv|tsv|json]
 
@@ -1410,7 +1412,9 @@ is deleted.
 
   Entries are indented by heading level and labelled with their source
   location. Picking one opens the file if it is not the current buffer and
-  moves the cursor to the heading; the jump is undoable with |CTRL-O|.
+  moves the cursor to the heading; the jump is undoable with |CTRL-O|. It
+  follows the heading when lines were added or removed above it while the list
+  was open; when the heading itself is gone, a message says so.
 
   Headings inside YAML frontmatter and inside fenced code blocks are skipped,
   so what is listed matches what |:Markdown-toc| would generate. Setext

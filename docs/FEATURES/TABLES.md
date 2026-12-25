@@ -123,7 +123,9 @@ rows of the same logical row. Off by default — nothing changes until a
 `:Markdown table list [scope=...] [style=grid|markdown]` (also `:TableViewList`,
 `<leader>mtl`). One entry per table; with pickers.nvim the preview switches
 between the file around the table and the table alone, formatted (`<M-c>`,
-a `Pickers.Item.previews` feature of pickers.nvim). Details:
+a `Pickers.Item.previews` feature of pickers.nvim). The jump follows the table
+when lines were added or removed above it while the list was open; when its first
+line is gone, the cursor stays and a message says so. Details:
 [commands.md](../commands.md#markdown-table).
 
 - **Module:** `commands/table_list.lua` (pure `parse_args`, `collect`; `open`, `pick`)

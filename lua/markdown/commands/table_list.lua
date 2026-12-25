@@ -148,13 +148,14 @@ end
 
 ---Jump to the table of `item`.
 ---@param item table
-function M.open(item)
+---@param lnum? integer  its line by now (default: the one it was listed with)
+function M.open(item, lnum)
   if item.bufnr and vim.api.nvim_buf_is_valid(item.bufnr) then
     vim.api.nvim_set_current_buf(item.bufnr)
   elseif item.path and item.path ~= "" then
-    require("lib.nvim.buffer.open_literal")(item.path)
+    require("markdown.util.follow").open(item.path)
   end
-  pcall(vim.api.nvim_win_set_cursor, 0, { item.start_line, 0 })
+  pcall(vim.api.nvim_win_set_cursor, 0, { lnum or item.start_line, 0 })
   vim.cmd("normal! zz")
 end
 
@@ -173,7 +174,8 @@ end
 ---Show `items` in a picker; `on_choose` gets the chosen one.
 ---@param items table[]
 ---@param on_choose fun(item: table)
-function M.pick(items, on_choose)
+---@param on_cancel? fun()  nothing was chosen
+function M.pick(items, on_choose, on_cancel)
   local engine = pickers_engine()
   if engine then
     local shown = pcall(engine.pick_item, {
@@ -181,6 +183,7 @@ function M.pick(items, on_choose)
       items = items,
       preview_modes = { "normal", "table" },
       on_select = on_choose,
+      on_cancel = on_cancel,
     })
     if shown then return end
   end
@@ -188,6 +191,7 @@ function M.pick(items, on_choose)
     prompt = "Markdown tables",
     format = function(it) return it.text end,
     backend = (require("markdown.config").get().links or {}).picker or "hover_select",
+    on_cancel = on_cancel,
   }, on_choose)
 end
 
@@ -206,9 +210,18 @@ function M.run(argv)
   end
   local asked = require("markdown.util.asked")
   local here = asked.here()
+  local follow = require("markdown.util.follow")
+  local lines = follow.lines(
+    items,
+    function(item) return { lnum = item.start_line, bufnr = item.bufnr, file = item.path } end
+  )
   M.pick(items, function(item)
-    asked.run(here, item.text, function() M.open(item) end)
-  end)
+    local lnum = lines.finish(item)
+    asked.run(here, item.text, function()
+      if not lnum then return follow.say_gone(item.text) end
+      M.open(item, lnum)
+    end)
+  end, function() lines.finish() end)
 end
 
 return M

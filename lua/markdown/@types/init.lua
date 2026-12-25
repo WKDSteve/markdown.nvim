@@ -289,6 +289,7 @@
 ---@field prompt? string
 ---@field format? fun(item: any): string
 ---@field backend? string
+---@field on_cancel? fun()  Nothing was chosen, also when the list did not open
 
 -- #####################################################################
 -- util/platform.lua

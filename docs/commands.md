@@ -348,6 +348,10 @@ indented by heading level and labelled with their source location; picking one
 opens the file if it is not the current buffer and moves the cursor there. The
 jump is undoable with `<C-o>`.
 
+The jump follows the heading when lines were added or removed above it while the
+list was open. When the heading itself was deleted or its line replaced, the
+cursor stays and a message says so.
+
 Headings inside YAML frontmatter and inside fenced code blocks are skipped, so
 the listing matches what `:Markdown toc` would generate. Setext headings
 (underlined with `===` / `---`) are not recognized, matching the TOC generator.
