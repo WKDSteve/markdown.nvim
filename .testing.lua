@@ -60,7 +60,7 @@ return {
       platform = { "suite", "conformance" },
       packages = { { name = "ripgrep", why = "file_refs_spec scans the workspace with rg" } },
       -- `testing ci land`: a check branch ci/** runs the hosted legs, main moves only once it is green there
-      land = true,
+      land = { mac_later = true },
       -- the job that moves `ci-verified` after a green push
       publish = {
         why = "buffer-ctx.nvim checks out markdown.nvim at ci-verified (its test sheet bctx-mdlink-markdown)",
