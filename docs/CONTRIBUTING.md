@@ -21,7 +21,7 @@ search.
 
 ## Ground rules
 
-- Lua only, idiomatic Neovim Lua. 2-space indentation, `.stylua.toml` decides
+- Lua only, idiomatic Neovim Lua. 2-space indentation, `stylua.toml` decides
   the rest.
 - **Nothing happens outside a Markdown buffer.** Everything the plugin
   installs is buffer-local, put there by a `FileType` autocommand; only
