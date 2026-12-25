@@ -69,6 +69,14 @@ function M.check()
       { "Set links.picker to one of them in setup()" }
     )
   end
+  if picker == "telescope" or picker == "fzf" then
+    local has_pick, pick = pcall(require, "lib.nvim.pick")
+    if not (has_pick and type(pick.serves) == "function") then
+      warn(("lib.nvim.pick.serves not found: links.picker %q opens vim.ui.select"):format(picker), {
+        "Update lib.nvim",
+      })
+    end
+  end
   info("links sanitize_on_save: " .. tostring(not cfg.links or cfg.links.sanitize_on_save ~= false))
 
   -- Unknown keys / out-of-range scalars the last setup() had to drop or

@@ -61,11 +61,26 @@ return function(H)
     require("markdown.config").setup({ links = { picker = picker } })
     report = checkhealth()
     ok(says(report.info, "links picker: " .. picker), picker .. " is valid and reported as info")
-    ok(not says(report.warn, "links.picker"), picker .. " is not warned about")
+    ok(not says(report.warn, "links.picker is"), picker .. " is not warned about")
   end
   require("markdown.config").setup({ links = { picker = "select" } })
   report = checkhealth()
   eq(#report.warn, 0, "a valid links.picker value: no warning at all")
+
+  -- telescope and fzf are opened by lib.nvim.pick, an older lib.nvim cannot
+  do
+    local pick = require("lib.nvim.pick")
+    local serves = pick.serves
+    for _, picker in ipairs({ "telescope", "fzf", "select" }) do
+      require("markdown.config").setup({ links = { picker = picker } })
+      pick.serves = nil
+      local old = says(checkhealth().warn, "lib.nvim.pick.serves not found")
+      eq(old, picker ~= "select", picker .. ": a lib.nvim without pick.serves")
+      pick.serves = function() return true end
+      ok(not says(checkhealth().warn, "lib.nvim.pick.serves"), picker .. ": and one that has it")
+    end
+    pick.serves = serves
+  end
 
   -- fenced_scope disabled is reported distinctly from enabled.
   require("markdown.config").setup({ fenced_scope = { enable = false } })

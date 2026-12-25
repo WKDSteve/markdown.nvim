@@ -183,6 +183,9 @@ Create `<name>_spec.lua` returning `function(H) … end` (use `H.eq` / `H.ok` /
   editor; `TESTS/pty_table_list_spec.lua` runs the real fzf-lua window in tmux (WSL on Windows,
   testing.nvim's `testing.pty`; editor `TESTS/pty/init.lua`). Neither plugin is a dependency of markdown.nvim:
   without them (CI) both are reported as `n/a  <reason>`, never as green.
+* `TESTS/sheets/picker-telescope.sheet.lua` and `TESTS/sheets/picker-fzf.sheet.lua`: `:Markdown list` and
+  `:Markdown links show` in the real telescope and fzf-lua lists, opened through lib.nvim.pick (a choice, a
+  dismissal, `<CR>` before the telescope list is there); `picker_spec.lua` checks the same call through a stand-in.
 * `TESTS/sheets/table-two-windows.sheet.lua`: one buffer in two windows of different width.
 * `TESTS/sheets/table-truncate-motion.sheet.lua`: cursor motion over cut cells and back after insert mode.
 

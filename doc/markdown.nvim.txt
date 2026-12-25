@@ -281,7 +281,9 @@ GitHub-only, not duplicated into this helpfile.
   `"select"` falls back to |vim.ui.select()|; `"telescope"` /`"fzf"` use
   nvim-telescope/telescope.nvim / ibhagwan/fzf-lua (soft dependencies — a
   requested backend whose plugin isn't installed falls back to
-  `vim.ui.select()` with a warning).
+  `vim.ui.select()` with a warning). Both are opened through `lib.nvim.pick`;
+  a lib.nvim without `pick.serves` is reported once, and `vim.ui.select()`
+  answers.
 
   `diagnostics.mode`: dead relative-file links and duplicate heading titles
   are surfaced via |vim.diagnostic| (namespace "markdown_links"). The manual

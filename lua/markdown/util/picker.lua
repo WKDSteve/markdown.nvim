@@ -3,8 +3,8 @@
 --- (ui.kit.select); falls back to vim.ui.select when ui.nvim is
 --- unavailable or another backend is requested. The backend name "hover_select"
 --- is kept for config compatibility. "telescope" and "fzf" are soft
---- dependencies: each falls back to vim.ui.select with a warning when the
---- corresponding plugin isn't installed.
+--- dependencies, opened through `lib.nvim.pick`: each falls back to
+--- vim.ui.select with a warning when the corresponding plugin isn't installed.
 local notify = require("markdown.util.notify").create("[markdown.util.picker]")
 
 local M = {}
@@ -46,73 +46,54 @@ local function select_hover(items, opts, format, on_choose)
   return false
 end
 
---- Telescope backend: a one-off picker built from `finders.new_table`, using
---- the default `theme`/sorter from telescope's own config.
-local function select_telescope(items, opts, format, on_choose)
-  local ok_p, pickers = pcall(require, "telescope.pickers")
-  local ok_f, finders = pcall(require, "telescope.finders")
-  local ok_c, tconf = pcall(require, "telescope.config")
-  local ok_a, actions = pcall(require, "telescope.actions")
-  local ok_s, astate = pcall(require, "telescope.actions.state")
-  if not (ok_p and ok_f and ok_c and ok_a and ok_s) then return false end
+--- The backends of other plugins: the engine to ask lib.nvim.pick for, and what to require to know whether the
+--- plugin is there at all.
+---@type table<string, { engine: Lib.Pick.Engine, module: string }>
+local PLUGINS = {
+  telescope = { engine = "telescope", module = "telescope.pickers" },
+  fzf = { engine = "fzf-lua", module = "fzf-lua" },
+}
 
-  pickers
-    .new({}, {
-      prompt_title = opts.prompt or "Select",
-      finder = finders.new_table({
-        results = items,
-        entry_maker = function(item)
-          local label = format(item)
-          return { value = item, display = label, ordinal = label }
-        end,
-      }),
-      sorter = tconf.values.generic_sorter({}),
-      attach_mappings = function(bufnr, _map)
-        actions.select_default:replace(function()
-          -- The picker's own selection, nil until its list is there: get_selected_entry() is one global for all
-          -- pickers and still names the entry of the last one until then.
-          local picker = astate.get_current_picker(bufnr)
-          local entry = picker and picker:get_selection()
-          actions.close(bufnr)
-          if entry and entry.value then on_choose(entry.value) end
-        end)
-        return true
-      end,
-    })
-    :find()
-  return true
-end
+---@type boolean The message about an old lib.nvim was shown.
+local told = false
 
---- fzf-lua backend: items are matched back to their label (last write wins on
---- duplicate labels — an acceptable edge case for a display string).
-local function select_fzf(items, opts, format, on_choose)
-  local ok, fzf = pcall(require, "fzf-lua")
-  if not ok then return false end
-
-  local labels, by_label = {}, {}
-  for i, it in ipairs(items) do
-    local label = format(it)
-    labels[i] = label
-    by_label[label] = it
+--- The backends of other plugins, through `lib.nvim.pick`: that very engine or none.
+---@param backend string
+---@return boolean taken  false: the caller asks vim.ui.select
+local function select_engine(backend, items, opts, format, on_choose)
+  local plugin = PLUGINS[backend]
+  local has_pick, pick = pcall(require, "lib.nvim.pick")
+  local by_name = has_pick and type(pick.serves) == "function"
+  if not by_name and pcall(require, plugin.module) then
+    if not told then
+      told = true
+      notify.warn(
+        string.format(
+          "picker backend %q needs lib.nvim.pick.serves, update lib.nvim (until then: vim.ui.select)",
+          backend
+        )
+      )
+    end
+    return false
+  end
+  if not (by_name and pick.serves(plugin.engine)) then
+    notify.warn(
+      string.format("picker backend %q not available, falling back to vim.ui.select", backend)
+    )
+    return false
   end
 
-  fzf.fzf_exec(labels, {
-    prompt = (opts.prompt or "Select") .. "> ",
-    actions = {
-      ["default"] = function(selected)
-        local label = selected and selected[1]
-        local chosen = label and by_label[label]
-        if chosen then on_choose(chosen) end
-      end,
-    },
+  local handle, reason = pick.list({
+    engine = plugin.engine,
+    title = opts.prompt or "Select",
+    items = items,
+    format = function(item) return { { format(item) } } end,
+    marks = false,
+    on_select = function(item) on_choose(item) end,
   })
+  if not handle then notify.error("the picker did not open: " .. tostring(reason)) end
   return true
 end
-
-local BACKENDS = {
-  telescope = select_telescope,
-  fzf = select_fzf,
-}
 
 --- Present `items` and invoke `on_choose` with the picked item.
 ---@generic T
@@ -129,11 +110,8 @@ function M.select(items, opts, on_choose)
   if backend == "hover_select" then
     if select_hover(items, opts, format, on_choose) then return end
     -- lib.nvim missing → fall through to vim.ui.select
-  elseif BACKENDS[backend] then
-    if BACKENDS[backend](items, opts, format, on_choose) then return end
-    notify.warn(
-      string.format("picker backend %q not available, falling back to vim.ui.select", backend)
-    )
+  elseif PLUGINS[backend] then
+    if select_engine(backend, items, opts, format, on_choose) then return end
   elseif backend ~= "select" then
     notify.warn(string.format("unknown picker backend %q, falling back to vim.ui.select", backend))
   end
