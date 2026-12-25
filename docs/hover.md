@@ -337,6 +337,12 @@ Each destination is reached through its existing opener (`markdown.commands
 dependency warns exactly the way it already does everywhere else in this
 plugin, rather than through new logic here.
 
+A `file:` address is asked about before it is opened: first when it names another
+computer, then when the system would run the file instead of showing it. Both
+questions start on "No". With a lib.nvim that cannot ask about a computer such an
+address is not opened, and a message says so. An address of a document on this
+computer opens at once.
+
 ## Behavior notes
 
 - **The float never takes focus** and closes on the next cursor move,

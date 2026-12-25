@@ -196,8 +196,11 @@ local function open_full(target, yes)
     )
     return true
   elseif target.type == "url" then
-    require("markdown.util.platform").open(target.url or target.raw)
-    return true
+    local address = target.url or target.raw
+    return require("markdown.util.ask_program").address(
+      address,
+      function() return require("markdown.util.platform").open(address) end
+    ) ~= false
   else -- "missing"
     notify.warn("escalate: " .. (target.reason or "target does not exist"))
     return false
