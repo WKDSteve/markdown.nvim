@@ -52,6 +52,10 @@
 ---@field text_fg? string # Color for the text after `>`. Unset: derived from the active colorscheme.
 ---@field text_bold boolean
 ---@field text_italic boolean
+---@field link? string # Highlight group both the marker and the text link to (overrides every other field).
+---@field fg? string # Fallback for `marker_fg` when that one is unset or false.
+---@field marker_bold? boolean
+---@field marker_italic? boolean
 ---@field text_bg? string # "dimm" (dimmed marker_fg), a hex color, or nil for no background.
 ---@field width? "block"|"line"|"window"|integer # Reach of the text background: widest line of the `>` block (default), own text only, window edge, or at least n columns.
 
@@ -63,6 +67,8 @@
 ---@field inline_base_hl string[] # Candidate highlight groups for inline `code` (first that exists wins).
 ---@field inline_style Mkdn.FencedFixStyle # Extra style flags for inline code.
 ---@field delimiter_hl string # Highlight group for the backtick delimiters (`` ` ``).
+---@field enable_ts? boolean # Repair the treesitter groups (default true).
+---@field enable_legacy? boolean # Repair the legacy `markdownCode*` groups (default true).
 
 ---@class Mkdn.FencedScopeOps
 ---@field toc boolean # Scope TOC generation to the fenced block under the cursor.
