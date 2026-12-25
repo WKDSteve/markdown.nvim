@@ -12,14 +12,15 @@ for the full field reference.
 
 ## Turn it off entirely
 
-No color, no background — blockquote lines render like plain text.
+No fixed green, no background, not bold: only your colorscheme's quote colors
+remain. (For no special styling at all, link both to `Normal`, see below.)
 
 ```lua
 require("markdown").setup({
   blockquote_hl = {
     marker_fg = false, -- fall through to your colorscheme's own colors
     text_fg   = false,
-    text_bg   = nil,   -- no background fill
+    text_bg   = false, -- no background fill
     text_bold = false,
   },
 })
@@ -32,7 +33,7 @@ Marker/text stay green; the line no longer gets the extra background band.
 ```lua
 require("markdown").setup({
   blockquote_hl = {
-    text_bg = nil,
+    text_bg = false,
   },
 })
 ```

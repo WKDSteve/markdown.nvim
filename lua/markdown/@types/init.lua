@@ -48,15 +48,15 @@
 ---@alias Mkdn.HoverConfig Hover.Config
 
 ---@class Mkdn.BlockquoteHL
----@field marker_fg? string # Color for the `>` marker token. Unset: derived from the active colorscheme.
----@field text_fg? string # Color for the text after `>`. Unset: derived from the active colorscheme.
+---@field marker_fg? string|integer|false # Color for the `>` marker token. false: derived from the active colorscheme.
+---@field text_fg? string|integer|false # Color for the text after `>`. false: derived from the active colorscheme.
 ---@field text_bold boolean
 ---@field text_italic boolean
 ---@field link? string # Highlight group both the marker and the text link to (overrides every other field).
 ---@field fg? string # Marker color when `marker_fg = false` (that one has a default, so `fg` alone changes nothing).
 ---@field marker_bold? boolean
 ---@field marker_italic? boolean
----@field text_bg? string # "dimm" (dimmed marker_fg), a hex color, or nil for no background.
+---@field text_bg? string|integer|false # "dimm" (default, dimmed marker_fg), a color, or false for no background.
 ---@field width? "block"|"line"|"window"|integer # Reach of the text background: widest line of the `>` block (default), own text only, window edge, or at least n columns.
 
 ---@class Mkdn.FencedFixStyle

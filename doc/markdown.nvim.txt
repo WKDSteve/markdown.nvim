@@ -377,7 +377,7 @@ GitHub-only, not duplicated into this helpfile.
   blockquote_hl = {
     marker_fg   = "#6A9955",  -- the > token; false = colorscheme-derived
     text_fg     = "#7EE787",  -- text after >; false = colorscheme-derived
-    text_bg     = "dimm",     -- or a hex color or nil to disable
+    text_bg     = "dimm",     -- or a color; false = no background
     text_bold   = true,
     text_italic = false,
     width       = "block",    -- "block" | "line" | "window" | <columns>
@@ -413,13 +413,17 @@ re-derived on every |ColorScheme| event.
 
 `text_bg = "dimm"` (the default) derives a background from `marker_fg` by
 mixing 20% of its color toward black, filled as far as `width` says.
+`text_bg = false` draws no background.
+
+A color is a name (`"Red"`), `"#rrggbb"`, `"NONE"` or an RGB number. A value of
+the wrong type or an unknown color is reported and replaced by the default.
 
 DON'T WANT THIS?                          *markdown.nvim-config-blockquote-off*
 This VS Code-style coloring (green marker/text + dimmed whole-line
 background) is ON by default. You must say so explicitly if you don't want
 it — nothing about the plugin auto-detects "matches your colorscheme
 already" or similar. The three ways to back out, from least to most drastic:
-  1. `text_bg = nil`                        — keep the colors, drop the bg fill
+  1. `text_bg = false`                      — keep the colors, drop the bg fill
   2. `marker_fg = false, text_fg = false`    — colorscheme-derived colors instead
   3. `blockquote_hl = { link = "Normal" }`   — fully flat, no special styling
 Ready-to-paste snippets for all three (plus custom-color and link-group

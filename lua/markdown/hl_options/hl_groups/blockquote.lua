@@ -27,10 +27,14 @@ local state = { width = DEFAULT_WIDTH }
 -- block is only scanned on the first ask for a row after the buffer changed.
 local block_cache = {}
 
+---@param fg string|integer  any color `nvim_set_hl` takes
+---@return string
 local function dim_bg(fg)
-  local r = tonumber(fg:sub(2, 3), 16) or 0x6A
-  local g = tonumber(fg:sub(4, 5), 16) or 0x99
-  local b = tonumber(fg:sub(6, 7), 16) or 0x55
+  local rgb = type(fg) == "number" and fg or vim.api.nvim_get_color_by_name(fg)
+  if rgb < 0 then rgb = 0x6A9955 end -- "NONE": no color to derive from
+  local r = math.floor(rgb / 0x10000) % 0x100
+  local g = math.floor(rgb / 0x100) % 0x100
+  local b = rgb % 0x100
   return string.format(
     "#%02x%02x%02x",
     math.floor(r * 0.20),
@@ -120,7 +124,7 @@ local function set_hl(hl)
   local text_bg = nil
   if hl.text_bg == "dimm" then
     text_bg = dim_bg(marker_fg)
-  elseif hl.text_bg ~= nil then
+  elseif hl.text_bg then
     text_bg = hl.text_bg
   end
 

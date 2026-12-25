@@ -280,6 +280,17 @@ local function sanitize_level(raw, allowed, path, issues)
 end
 
 ---@internal
+--- Whether `nvim_set_hl` takes `v` as a color: a name, "#rrggbb", "NONE" or an RGB number. Asking Neovim itself
+--- (on a namespace nothing displays) cannot reject a value that works there.
+---@param v any
+---@return boolean
+local function is_color(v)
+  if type(v) ~= "string" and type(v) ~= "number" then return false end
+  local ns = vim.api.nvim_create_namespace("MarkdownNvimColorProbe")
+  return (pcall(vim.api.nvim_set_hl, ns, "MarkdownNvimColorProbe", { fg = v }))
+end
+
+---@internal
 --- Degrade the handful of scalars whose valid range isn't "any value of the
 --- right Lua type" back to their default when out of range (ERR-22): a
 --- silently-accepted bad value here would otherwise only surface later, deep
@@ -532,24 +543,27 @@ local function degrade_invalid_scalars(cfg, issues)
     end
   end
 
-  -- ERR-22: these four have no default and reach `nvim_set_hl` as they are, which raises on a wrong type or an
-  -- unknown color name -- out of `setup()`, before any keymap or command exists. `false` means "unset".
+  -- ERR-22: these reach `nvim_set_hl` as they are, which raises on a wrong type or an unknown color name -- out of
+  -- `setup()`, before any keymap or command exists. `false` is never reported: it means "unset", and for
+  -- `marker_fg`/`text_fg` "derive from the colorscheme", for `text_bg` "no background".
   local bq = cfg.blockquote_hl
   if type(bq) == "table" then
     local function drop_unless(key, good)
       if bq[key] and not good(bq[key]) then
         bad("blockquote_hl." .. key, bq[key], DEFAULTS.blockquote_hl[key])
-        bq[key] = nil
+        bq[key] = DEFAULTS.blockquote_hl[key]
       end
     end
     local function is_boolean(v) return type(v) == "boolean" end
     drop_unless("link", function(v) return type(v) == "string" end)
-    drop_unless(
-      "fg",
-      function(v) return type(v) == "string" and vim.api.nvim_get_color_by_name(v) ~= -1 end
-    )
+    drop_unless("fg", function(v) return type(v) == "string" and is_color(v) end)
     drop_unless("marker_bold", is_boolean)
     drop_unless("marker_italic", is_boolean)
+    drop_unless("marker_fg", is_color)
+    drop_unless("text_fg", is_color)
+    drop_unless("text_bg", function(v) return v == "dimm" or is_color(v) end)
+    drop_unless("text_bold", is_boolean)
+    drop_unless("text_italic", is_boolean)
   end
 
   if cfg.toc then
