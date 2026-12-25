@@ -41,7 +41,7 @@ return {
       lua = [[vim.opt.shortmess:append("I")
       dofile(vim.fn.getcwd() .. "/TESTS/support/plugins.lua").use({ "fzf-lua" })
       -- fzf-lua starts an RPC server when it loads; below the nested temp dirs of a suite run the socket path is too
-      -- long for a Unix socket, so it gets a short one first (Neovim removes it on exit)
+      -- long for a Unix socket, so it gets a short one first; the last step removes it
       if vim.fn.has("win32") == 0 then
         vim.g.fzf_lua_server = vim.fn.serverstart("/tmp/markdown-fzf-" .. vim.fn.getpid())
       end
@@ -90,6 +90,10 @@ return {
       wait = [[_G.at("b.md", 1, 0)]],
       timeout = 5000,
       note = "a choice opens the file in the window",
+    },
+    {
+      lua = [[if vim.g.fzf_lua_server then vim.fn.serverstop(vim.g.fzf_lua_server) end]],
+      note = "the socket goes: the child editor is ended from outside and would leave it",
     },
   },
   manual = {},
