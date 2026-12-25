@@ -178,9 +178,9 @@ buffer-local.
 | `:Markdown table new [cols] [rows]` | Insert an empty GFM table template |
 | `:Markdown table mode [on\|off\|toggle]` | Per-buffer table auto-format (vim-table-mode style) |
 | `:Markdown table list [scope=...] [style=...]` | The tables of a scope in a picker; the preview switches file / table only |
-| `:Markdown table convert [from=auto\|gfm\|org\|box\|csv\|tsv] [to=...]` | Rewrite the table at the cursor / in the range in another format; reports what the target cannot keep |
+| `:Markdown table convert [from=auto\|gfm\|org\|box\|grid\|psql\|rst\|wiki\|asciidoc\|latex\|html\|csv\|tsv\|json] [to=...]` | Rewrite the table at the cursor / in the range in another format; reports what the target cannot keep |
 | `:Markdown table render [on\|off\|toggle]` | Per-buffer virtual grid rendering of tables, fitted to the window |
-| `:Markdown table truncate [on\|off\|toggle]` | Per-buffer display-only truncation of over-wide cells |
+| `:Markdown table truncate [on\|off\|toggle\|show]` | Per-buffer display-only truncation of over-wide cells (`show`: popup) |
 | `:Markdown table tableize [format]` | Convert delimited text (range) into a GFM table (csv/tsv/psv/space/…) |
 | `:Markdown table import [clipboard\|PATH]` | Parse an HTML `<table>` into a GFM table (round-trips with the browser export) |
 | `:Markdown render [on\|off\|toggle]` | Native in-buffer rendering (`core.render`) and the table grid for this buffer |
