@@ -96,15 +96,42 @@ local function keymaps() return require("markdown.bindings.keymaps") end
 ---@internal
 local function usrcmds() return require("markdown.bindings.usrcmds") end
 
+local FOLDEXPR = "v:lua.require'markdown.core.fold'.foldexpr(v:lnum)"
+
 --- Fold options of a markdown buffer, on the current window.
 ---@internal
+---@param keep? fun(name: string): boolean  true: leave this option as it is
 ---@return nil
-local function set_fold_options()
-  vim.opt_local.foldmethod = "expr"
-  vim.opt_local.foldexpr = "v:lua.require'markdown.core.fold'.foldexpr(v:lnum)"
-  vim.opt_local.foldenable = true
-  vim.opt_local.foldlevel = 99
-  vim.opt_local.foldlevelstart = 99
+local function set_fold_options(keep)
+  for _, opt in ipairs({
+    { "foldmethod", "expr" },
+    { "foldexpr", FOLDEXPR },
+    { "foldenable", true },
+    { "foldlevel", 99 },
+    { "foldlevelstart", 99 },
+  }) do
+    if not (keep and keep(opt[1])) then vim.opt_local[opt[1]] = opt[2] end
+  end
+end
+
+--- `last_set_sid` of an option that a modeline set.
+local SID_MODELINE = -1
+
+---@internal
+---@param name string
+---@return boolean
+local function set_by_modeline(name)
+  return api.nvim_get_option_info2(name, {}).last_set_sid == SID_MODELINE
+end
+
+--- The fold options for a buffer whose FileType event is past, on the current window. What comes
+--- after that event wins over it, so it wins here, too: a modeline, diff mode, and what the user
+--- changed in a window that got these options before (`setup()` may run again).
+---@internal
+---@return nil
+local function set_fold_options_late()
+  if vim.wo.diff or vim.wo.foldexpr == FOLDEXPR then return end
+  set_fold_options(set_by_modeline)
 end
 
 --- The group of the fold options still owed to a buffer no window shows.
@@ -119,10 +146,13 @@ local FOLD_PENDING_GROUP = "MarkdownNvimFoldPending"
 local function fold_loaded(bufnr, group)
   local wins = vim.fn.win_findbuf(bufnr)
   for _, win in ipairs(wins) do
-    api.nvim_win_call(win, set_fold_options)
+    api.nvim_win_call(win, set_fold_options_late)
   end
   if #wins == 0 then
-    autocmd.create("BufWinEnter", function() set_fold_options() end, {
+    autocmd.create("BufWinEnter", function(ev)
+      -- the filetype may be another one by now
+      if is_md(vim.bo[ev.buf].filetype) then set_fold_options_late() end
+    end, {
       group = group,
       buffer = bufnr,
       once = true,
