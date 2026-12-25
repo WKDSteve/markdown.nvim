@@ -256,5 +256,13 @@ Created per markdown buffer by the `usrcmds` handler of the `MarkdownNvimFileTyp
 | `ColorScheme` | `MarkdownNvimFencedFix` | `*` | Re-apply fenced-code-block highlight overrides (feature `fenced_fix`, default on) — a separate group from `MarkdownNvimHL`, not the same registration |
 | `InsertLeave`, `TextChanged` | `MarkdownNvimTableMode_<bufnr>` (per buffer) | buffer-local | Debounced (120ms) re-alignment of the GFM table under the cursor, while `:Markdown table mode on`/`toggle` (or `<leader>tvm`) is active for that buffer |
 | `BufWipeout` | `MarkdownNvimTableMode_<bufnr>` (same group) | buffer-local | Cancels the debounce and deletes the group, after `autocmd.delete(id)` on each autocmd so their records in `lib.nvim` go too (`:Markdown table mode off` does the same) |
+| `BufWinEnter` | `MarkdownNvimFoldPending` | buffer-local | Set the fold options of a markdown buffer that was hidden at `setup()` (once) |
+| `TextChanged`, `TextChangedI`, `InsertLeave`, `WinScrolled`, `WinResized`, `BufWinEnter`, `WinEnter`, `BufReadPost`, `BufWipeout` | `MarkdownNvimTableTruncate<bufnr>` | buffer-local (`WinScrolled`/`WinResized`: any window showing it) | Truncated table cells (`core.table_truncate`) while on in the buffer: repaint and clean up |
+| `CursorMoved`, `CursorMovedI`, `InsertEnter`, `BufLeave`, `WinScrolled` | `MarkdownNvimTablePopup` | (none) | Close the table cell float |
+| `BufWriteCmd` | `MarkdownNvimTableViewPopup` | buffer-local | `:w` in the TableView popup writes the edits back to the source |
+| `BufWipeout` | `MarkdownNvimHL` | (none) | Blockquote highlighting: drop the block-width cache of a wiped buffer |
+| `BufWinLeave` | `markdown_conceal_guard` | (none) | Give the window its `conceallevel` back before it leaves the buffer |
+| `InsertCharPre`, `TextChangedI`, `TextChangedP`, `CursorMovedI`, `InsertEnter`, `InsertLeave`, `BufWipeout`, `BufDelete` | `MarkdownNvimHrCompletionGuard_<bufnr>` | buffer-local | No completion menu on a thematic break (feature `hr_completion_guard`) |
+| `User BlinkCmpMenuOpen` | `MarkdownNvimHrCompletionGuardEngines` | (none) | Same feature: close a blink menu that opened anyway |
 | `BufDelete`, `BufWipeout` | `MarkdownNvimScopeFoldCache` | — | Invalidates the per-buffer memoized fold-block cache used by the `foldexpr` hot path |
 | `TextChanged`, `TextChangedI` | (ungrouped, per buffer) | buffer-local | Live-tracks refs while `:Markdown refs live on`/`toggle` is active — **distinct** from the config-driven `MarkdownNvimRefs` live mode above: created/removed per invocation, id tracked in `commands/refs.lua`'s own `live_au[bufnr]` |
