@@ -34,7 +34,7 @@ end
 ---@param levels_to_fold integer[]
 ---@return nil
 function M.fold_levels(levels_to_fold)
-  if vim.bo.filetype ~= "markdown" then return end
+  if not require("markdown.util.filetype").is_markdown(vim.bo.filetype) then return end
   local buf = api.nvim_get_current_buf()
   if not (buf and api.nvim_buf_is_valid(buf)) then return end
   apply_foldlevel(compute_foldlevel(levels_to_fold))
@@ -47,7 +47,7 @@ end
 --- heading level" convention (see `bindings/actions.lua`).
 ---@return nil
 function M.fold_h2_plus()
-  if vim.bo.filetype ~= "markdown" then return end
+  if not require("markdown.util.filetype").is_markdown(vim.bo.filetype) then return end
   local buf = api.nvim_get_current_buf()
   if not (buf and api.nvim_buf_is_valid(buf)) then return end
 

@@ -209,14 +209,18 @@ local function shift_heading_line(line, delta, min_level, allow_creation)
   local hashes, rest = line:match("^(%s*#+)%s+(.*)$")
 
   if not hashes then
-    if delta > 0 and allow_creation then return "# " .. line, true end
+    if delta > 0 and allow_creation then return string.rep("#", min_level) .. " " .. line, true end
     return line, false
   end
 
   local indent = hashes:match("^%s*") or ""
   local level = #hashes - #indent
 
-  if level == 1 and delta < 0 then return rest, true end
+  -- with `protect_h1` (min_level 2) an H1 is neither made (above and below) nor taken away
+  if level == 1 and delta < 0 then
+    if min_level > 1 then return line, false end
+    return rest, true
+  end
 
   local new_level = math.max(min_level, math.min(6, level + delta))
   if new_level == level then return line, false end
@@ -271,7 +275,7 @@ function M.shift_range(srow, erow, delta)
   if type(srow) ~= "number" or type(erow) ~= "number" then return 0 end
   if srow < 1 or erow < srow then return 0 end
   if type(delta) ~= "number" or delta == 0 then return 0 end
-  if vim.bo.filetype ~= "markdown" then return 0 end
+  if not require("markdown.util.filetype").is_markdown(vim.bo.filetype) then return 0 end
 
   local bufnr = api.nvim_get_current_buf()
   if not (api.nvim_buf_is_loaded(bufnr) and api.nvim_buf_is_valid(bufnr)) then return 0 end
@@ -291,7 +295,7 @@ end
 ---@return nil
 function M.shift_visual_selection(delta)
   if type(delta) ~= "number" or delta == 0 then return end
-  if vim.bo.filetype ~= "markdown" then return end
+  if not require("markdown.util.filetype").is_markdown(vim.bo.filetype) then return end
 
   local bufnr = api.nvim_get_current_buf()
   if not (api.nvim_buf_is_loaded(bufnr) and api.nvim_buf_is_valid(bufnr)) then return end

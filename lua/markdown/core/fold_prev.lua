@@ -35,7 +35,7 @@ end
 -- same way `goto_prev_heading` loops `vim.v.count1`.
 ---@return nil
 function M.fold_prev_heading_then_center()
-  if vim.bo.filetype ~= "markdown" then return end
+  if not require("markdown.util.filetype").is_markdown(vim.bo.filetype) then return end
   local buf = api.nvim_get_current_buf()
   if not (buf and api.nvim_buf_is_valid(buf)) then return end
 

@@ -83,13 +83,7 @@ local function on_filetype(owner, desc, load)
   return handle.register(FILETYPES, { load = load, desc = desc, owner = owner })
 end
 
----@internal
----@param ft string? Buffer filetype.
----@return boolean
-local function is_md(ft)
-  if not ft then return false end
-  return ft == "md" or ft == "mdx" or ft == "markdown" or ft:match("^markdown%.") ~= nil
-end
+local is_md = require("markdown.util.filetype").is_markdown
 
 ---@internal
 local function keymaps() return require("markdown.bindings.keymaps") end

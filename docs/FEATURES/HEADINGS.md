@@ -36,8 +36,9 @@ visual selection, or the whole buffer/current fenced block.
   `<S-Left>` (whole buffer or current fenced block, n) — ids
   `heading_inc`/`heading_dec`, `heading_inc_visual`/`heading_dec_visual`,
   `heading_inc_all`/`heading_dec_all` (see [keymaps.md](../keymaps.md#heading-level-shift))
-- **Config:** `protect_h1` (default `false`) — when `true`, H1 can't be
-  shifted down into plain text.
+- **Config:** `protect_h1` (default `false`) — when `true`, the shift keys
+  neither take an H1 down into plain text nor make one: a plain line becomes
+  `##`, and an H2 stays an H2.
 
 ## Heading text formatting
 
