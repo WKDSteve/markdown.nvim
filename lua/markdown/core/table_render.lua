@@ -1124,6 +1124,30 @@ function M.is_enabled(bufnr)
   return S[bufnr] ~= nil
 end
 
+---@internal
+---Follow the changes of the buffer, so a render knows what it has to read.
+---@param bufnr integer
+local function attach(bufnr)
+  local token = {}
+  S[bufnr].attached = token
+  api.nvim_buf_attach(bufnr, false, {
+    on_lines = function(_, _, _, first, last, new_last)
+      local st = S[bufnr]
+      if not st or st.attached ~= token then return true end -- switched off: detach
+      note_change(st, bufnr, first, last, new_last)
+    end,
+    on_reload = function()
+      if S[bufnr] then S[bufnr].full = true end
+    end,
+    on_detach = function()
+      local st = S[bufnr]
+      if st and st.attached == token then
+        st.attached, st.full = nil, true
+      end
+    end,
+  })
+end
+
 ---@param bufnr? integer
 function M.enable(bufnr)
   if not bufnr or bufnr == 0 then bufnr = api.nvim_get_current_buf() end
@@ -1142,7 +1166,6 @@ function M.enable(bufnr)
   ensure_global()
   setup_highlights()
   local group = api.nvim_create_augroup("MarkdownNvimTableRenderBuf" .. bufnr, { clear = true })
-  local token = {}
   S[bufnr] = {
     group = group,
     pending = false,
@@ -1153,18 +1176,8 @@ function M.enable(bufnr)
     cursor = {},
     full = true,
     blocks = {},
-    attached = token,
   }
-  api.nvim_buf_attach(bufnr, false, {
-    on_lines = function(_, _, _, first, last, new_last)
-      local st = S[bufnr]
-      if not st or st.attached ~= token then return true end -- switched off: detach
-      note_change(st, bufnr, first, last, new_last)
-    end,
-    on_reload = function()
-      if S[bufnr] then S[bufnr].full = true end
-    end,
-  })
+  attach(bufnr)
 
   api.nvim_create_autocmd({ "TextChanged", "TextChangedI", "InsertLeave" }, {
     group = group,
@@ -1203,6 +1216,8 @@ function M.enable(bufnr)
     callback = function()
       if S[bufnr] then
         S[bufnr].stamp, S[bufnr].look, S[bufnr].full = "", "", true
+        -- unloading a buffer ends the attach
+        if not S[bufnr].attached then attach(bufnr) end
       end
       schedule(bufnr)
     end,

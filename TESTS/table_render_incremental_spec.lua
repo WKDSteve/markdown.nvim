@@ -114,6 +114,32 @@ return function(H)
   assert(done, err)
   ok(most < 10, "lines read for a change in the text: " .. most)
 
+  -- unloading ends the attach: after the reload the render must follow the changes again
+  local file = vim.fn.tempname() .. ".md"
+  vim.fn.writefile(start, file)
+  vim.cmd.edit(vim.fn.fnameescape(file))
+  local loaded = api.nvim_get_current_buf()
+  render.enable(loaded)
+  api.nvim_set_current_buf(had)
+  vim.cmd("bunload! " .. loaded)
+  api.nvim_set_current_buf(loaded)
+  render.render(loaded, true)
+  most = 0
+  api.nvim_buf_get_lines = function(b, first, last, strict)
+    local out = get(b, first, last, strict)
+    most = math.max(most, #out)
+    return out
+  end
+  api.nvim_buf_set_lines(loaded, -1, -1, false, { "more text" })
+  done, err = pcall(render.render, loaded)
+  api.nvim_buf_get_lines = get
+  assert(done, err)
+  ok(most < 10, "lines read after a reload: " .. most)
+  render.disable(loaded)
+  api.nvim_set_current_buf(had)
+  api.nvim_buf_delete(loaded, { force = true })
+  vim.fn.delete(file)
+
   render.disable(buf)
   api.nvim_set_current_buf(had)
   api.nvim_buf_delete(buf, { force = true })
