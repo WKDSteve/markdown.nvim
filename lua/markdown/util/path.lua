@@ -41,6 +41,7 @@ if lib_collapse and lib_collapse("//s/s/../x", { win = true }) ~= "//s/s/x" then
   lib_collapse = nil
 end
 local lib_expand_path = optional("lib.nvim.cross.fs.expand_path")
+local lib_same_file = optional("lib.nvim.fs.same_file")
 
 --- Expand `~` and environment variables in a path, and nothing else.
 ---
@@ -268,6 +269,53 @@ function M.key(p)
   return p
 end
 
+--- libuv hands the device and file numbers to Lua as a double, which holds no integer above 2^53 exactly: two files
+--- whose numbers differ only there read as equal (NTFS numbers are often that large).
+local EXACT_BELOW = 2 ^ 53
+
+---@param st { dev: number, ino: number }
+---@return boolean
+local function exact_numbers(st) return st.dev < EXACT_BELOW and st.ino < EXACT_BELOW end
+
+--- What two stat results say about being one file: lib.nvim's `same_file`, or with an older lib.nvim the numbers
+--- alone. nil: they cannot tell.
+---@param a uv.fs_stat.result
+---@param b uv.fs_stat.result
+---@return boolean|nil
+local function by_stat(a, b)
+  if lib_same_file then return (lib_same_file(a, b)) end
+  if a.ino ~= b.ino or a.dev ~= b.dev then return false end
+  if a.ino ~= 0 and exact_numbers(a) then return true end
+  return nil
+end
+
+--- Whether two existing spellings that differ in case only are one entry, asked of the folder listings, which need no
+--- numbers: where a part differs, a folder that folds case has one entry for both, one that does not has two.
+--- Anything it cannot tell is "no".
+---@param a string  Absolute, forward slashes.
+---@param b string  The same but for upper and lower case.
+---@return boolean
+local function one_entry(a, b)
+  local as, bs = vim.split(a, "/", { plain = true }), vim.split(b, "/", { plain = true })
+  if #as ~= #bs then return false end
+  for i = 1, #as do
+    if as[i] ~= bs[i] then
+      local parent = table.concat(as, "/", 1, i - 1)
+      local handle =
+        uv.fs_scandir(parent == "" and "/" or (parent:match("^%a:$") and parent .. "/" or parent))
+      if not handle then return false end
+      local wanted, found = vim.fn.tolower(as[i]), 0
+      while true do
+        local name = uv.fs_scandir_next(handle)
+        if not name then break end
+        if vim.fn.tolower(name) == wanted then found = found + 1 end
+      end
+      if found ~= 1 then return false end
+    end
+  end
+  return true
+end
+
 --- A test for "names the same file as `p`", for absolute paths. Two spellings that differ in case only are one file
 --- when the disk says so (a Windows drive mounted on Linux folds case, a Linux folder does not); when there is nothing
 --- on disk to ask, the habit of the system decides. Main loop only.
@@ -293,7 +341,12 @@ function M.same_file(p)
     if other == wanted then return true end
     if lower(other) ~= folded then return false end
     local st = stat and share.stat(other)
-    if stat and st then return st.ino == stat.ino and st.dev == stat.dev end
+    if stat and st then
+      local same = by_stat(stat, st)
+      if same == false then return false end
+      -- equal and exact numbers are proof; for rounded or missing ones the folders are asked
+      return (same == true and exact_numbers(st)) or one_entry(wanted, other)
+    end
     return folds
   end
 end
