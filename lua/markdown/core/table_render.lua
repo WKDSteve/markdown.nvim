@@ -455,9 +455,10 @@ end
 ---@internal
 ---Table line ranges of `lines`, outside fenced code blocks.
 ---@param lines string[]
----@return { first: integer, last: integer }[]
+---@return { first: integer, last: integer }[] tables
+---@return { first: integer, last: integer }[] blocks  # the fenced code blocks; `last` is huge for an open one
 local function find_tables(lines)
-  local found = {}
+  local found, blocks = {}, {}
   local seg_start, fence = 1, nil
   local function flush(seg_end)
     if seg_end < seg_start then return end
@@ -477,14 +478,105 @@ local function find_tables(lines)
       if c then
         flush(i - 1)
         fence = { c = c, n = n }
+        blocks[#blocks + 1] = { first = i, last = math.huge }
       end
     elseif fences.close(line, fence.c, fence.n) then
+      blocks[#blocks].last = i
       fence = nil
       seg_start = i + 1
     end
   end
   if not fence then flush(#lines) end
-  return found
+  return found, blocks
+end
+
+---@internal
+---Note a change (`nvim_buf_attach` numbers) for the next render: which lines it has to read again, and where the code
+---blocks are now. A change of a fence line makes it read everything.
+---@param st Mkdn.TableRenderState
+---@param bufnr integer
+---@param first integer
+---@param last integer
+---@param new_last integer
+local function note_change(st, bufnr, first, last, new_last)
+  if st.full then return end
+  local delta = new_last - last
+  for _, b in ipairs(st.blocks) do
+    if (b.first > first and b.first <= last) or (b.last > first and b.last <= last) then
+      st.full = true
+      return
+    end
+  end
+  for _, line in ipairs(api.nvim_buf_get_lines(bufnr, first, new_last, false)) do
+    if line:find("```", 1, true) or line:find("~~~", 1, true) then
+      st.full = true
+      return
+    end
+  end
+  for _, b in ipairs(st.blocks) do
+    if b.first > last then b.first = b.first + delta end
+    if b.last > last then b.last = b.last + delta end
+  end
+  local a, b = first + 1, math.max(new_last, first)
+  local d = st.dirty
+  if d then
+    a = math.min(a, d.a)
+    b = math.max(b, d.b > last and d.b + delta or math.min(d.b, new_last))
+  end
+  st.dirty = { a = a, b = b }
+end
+
+---@internal
+---@param blocks { first: integer, last: integer }[]
+---@param lnum integer
+---@return { first: integer, last: integer }|nil
+local function block_of(blocks, lnum)
+  for _, b in ipairs(blocks) do
+    if lnum >= b.first and lnum <= b.last then return b end
+  end
+end
+
+---@internal
+---The lines a change can have made a difference to: the changed ones and the runs of table lines that touch them.
+---@param bufnr integer
+---@param blocks { first: integer, last: integer }[]
+---@param dirty { a: integer, b: integer }
+---@param nlines integer
+---@return integer from
+---@return integer to
+---@return { first: integer, last: integer }[] tables
+local function tables_around(bufnr, blocks, dirty, nlines)
+  local function line(lnum) return api.nvim_buf_get_lines(bufnr, lnum - 1, lnum, false)[1] end
+  local function of_a_table(lnum)
+    return not block_of(blocks, lnum) and lib_table.is_table_line(line(lnum))
+  end
+  local from = math.max(1, math.min(dirty.a, nlines) - 1)
+  while from > 1 and of_a_table(from) do
+    from = from - 1
+  end
+  local to = math.min(nlines, math.max(dirty.b, 1) + 1)
+  while to < nlines and of_a_table(to) do
+    to = to + 1
+  end
+  local lines = api.nvim_buf_get_lines(bufnr, from - 1, to, false)
+  local found, seg = {}, from
+  local function flush(seg_end)
+    if seg_end < seg then return end
+    local part = vim.list_slice(lines, seg - from + 1, seg_end - from + 1)
+    for _, t in ipairs(lib_table.parse(part)) do
+      if t.end_line - t.start_line < MAX_ROWS then
+        found[#found + 1] = { first = seg + t.start_line - 1, last = seg + t.end_line - 1 }
+      end
+    end
+  end
+  for lnum = from, to do
+    if block_of(blocks, lnum) then
+      flush(lnum - 1)
+      seg = lnum + 1
+    end
+  end
+  flush(to)
+  return from, to, found
 end
 
 ---@class Mkdn.TableRenderTable
@@ -503,6 +595,10 @@ end
 ---@field look string  # width and config of the last render (without the tick)
 ---@field tables Mkdn.TableRenderTable[]
 ---@field cursor table<integer, boolean>
+---@field full boolean  # the next render reads the whole buffer
+---@field dirty? { a: integer, b: integer }  # lines changed since the last render (1-based)
+---@field blocks { first: integer, last: integer }[]  # the fenced code blocks
+---@field attached? table  # the token of the `nvim_buf_attach` that is in use
 
 ---@type table<integer, Mkdn.TableRenderState>
 local S = {}
@@ -701,6 +797,7 @@ function M.clear(bufnr)
   if api.nvim_buf_is_valid(bufnr) then api.nvim_buf_clear_namespace(bufnr, NS, 0, -1) end
   if S[bufnr] then
     S[bufnr].stamp, S[bufnr].look, S[bufnr].tables = "", "", {}
+    S[bufnr].full = true
   end
 end
 
@@ -786,23 +883,49 @@ function M.render(bufnr, force)
     return 0
   end
 
-  -- tables of the last render, by the line they are on now
-  local old = {}
-  if force or st.look ~= look then
-    api.nvim_buf_clear_namespace(bufnr, NS, 0, -1)
-  else
-    for _, t in ipairs(st.tables) do
-      local at = line_of(bufnr, t.drawn.probe)
-      if at and not old[at] then old[at] = t end
-    end
-  end
+  local redraw = force or st.look ~= look
+  local whole = redraw or st.full or not st.dirty
+  local nlines = api.nvim_buf_line_count(bufnr)
   st.stamp, st.look, st.tick, st.cursor = stamp, look, tick, cursor_rows(bufnr)
 
-  local lines = api.nvim_buf_get_lines(bufnr, 0, -1, false)
-  local nlines = #lines
-  local tables = {}
-  for _, f in ipairs(find_tables(lines)) do
-    local tlines = vim.list_slice(lines, f.first, f.last)
+  local from, to, found, lines = 1, nlines
+  if whole then
+    lines = api.nvim_buf_get_lines(bufnr, 0, -1, false)
+    found, st.blocks = find_tables(lines)
+    if redraw then
+      api.nvim_buf_clear_namespace(bufnr, NS, 0, -1)
+      st.tables = {}
+    end
+  else
+    from, to, found = tables_around(bufnr, st.blocks, st.dirty, nlines)
+  end
+  st.full, st.dirty = false, nil
+
+  -- tables of the last render, by the line they are on now; the ones outside the lines read again stay
+  local old, tables = {}, {}
+  for _, t in ipairs(st.tables) do
+    local at = line_of(bufnr, t.drawn.probe)
+    local last = at and at + #t.model.rows - 1
+    if at and not whole and (last < from or at > to) then
+      t.first, t.last = at, last
+      local raw, rawkey = raw_rows(at, #t.model.rows, nlines, st.cursor, o)
+      if rawkey ~= t.rawkey then
+        erase(bufnr, t)
+        local tlines = api.nvim_buf_get_lines(bufnr, at - 1, last, false)
+        t.drawn = draw(bufnr, at, tlines, t.model, raw, o)
+        t.rawkey = rawkey
+      end
+      tables[#tables + 1] = t
+    elseif at and not old[at] then
+      old[at] = t
+    else
+      erase(bufnr, t)
+    end
+  end
+
+  for _, f in ipairs(found) do
+    local tlines = lines and vim.list_slice(lines, f.first, f.last)
+      or api.nvim_buf_get_lines(bufnr, f.first - 1, f.last, false)
     local width = avail - indent_width(tlines[1])
     local key = ("%d:%d:%d\n%s"):format(width, o.pad, o.min_width, table.concat(tlines, "\n"))
     local raw, rawkey = raw_rows(f.first, #tlines, nlines, st.cursor, o)
@@ -821,6 +944,10 @@ function M.render(bufnr, force)
       prev.first, prev.last = f.first, f.last
       tables[#tables + 1] = prev
     else
+      if prev then
+        old[f.first] = nil
+        erase(bufnr, prev)
+      end
       local model = layout_cached(key, tlines, width, o)
       if model then
         tables[#tables + 1] = {
@@ -834,15 +961,22 @@ function M.render(bufnr, force)
       end
     end
   end
-  -- Whatever is not part of a kept or new table goes: tables that were not found again, and
-  -- marks undo brought back or whose probes collapsed onto one line.
+  for _, t in pairs(old) do
+    erase(bufnr, t)
+  end
+  table.sort(tables, function(x, y) return x.first < y.first end)
+  -- marks that belong to no table any more go: undo brings some back, probes collapse onto one line
   local keep = {}
   for _, t in ipairs(tables) do
-    for _, id in ipairs(t.drawn.ids) do
-      keep[id] = true
+    if t.last >= from - 3 and t.first <= to + 3 then -- its anchor may hang inside the range
+      for _, id in ipairs(t.drawn.ids) do
+        keep[id] = true
+      end
     end
   end
-  for _, m in ipairs(api.nvim_buf_get_extmarks(bufnr, NS, 0, -1, {})) do
+  local top = { math.max(from - 2, 0), 0 }
+  local bottom = whole and -1 or { math.min(to, nlines) - 1, -1 }
+  for _, m in ipairs(api.nvim_buf_get_extmarks(bufnr, NS, whole and 0 or top, bottom, {})) do
     if not keep[m[1]] then pcall(api.nvim_buf_del_extmark, bufnr, NS, m[1]) end
   end
   st.tables = tables
@@ -1008,8 +1142,29 @@ function M.enable(bufnr)
   ensure_global()
   setup_highlights()
   local group = api.nvim_create_augroup("MarkdownNvimTableRenderBuf" .. bufnr, { clear = true })
-  S[bufnr] =
-    { group = group, pending = false, tick = -1, stamp = "", look = "", tables = {}, cursor = {} }
+  local token = {}
+  S[bufnr] = {
+    group = group,
+    pending = false,
+    tick = -1,
+    stamp = "",
+    look = "",
+    tables = {},
+    cursor = {},
+    full = true,
+    blocks = {},
+    attached = token,
+  }
+  api.nvim_buf_attach(bufnr, false, {
+    on_lines = function(_, _, _, first, last, new_last)
+      local st = S[bufnr]
+      if not st or st.attached ~= token then return true end -- switched off: detach
+      note_change(st, bufnr, first, last, new_last)
+    end,
+    on_reload = function()
+      if S[bufnr] then S[bufnr].full = true end
+    end,
+  })
 
   api.nvim_create_autocmd({ "TextChanged", "TextChangedI", "InsertLeave" }, {
     group = group,
@@ -1047,7 +1202,7 @@ function M.enable(bufnr)
     buffer = bufnr,
     callback = function()
       if S[bufnr] then
-        S[bufnr].stamp, S[bufnr].look = "", ""
+        S[bufnr].stamp, S[bufnr].look, S[bufnr].full = "", "", true
       end
       schedule(bufnr)
     end,
