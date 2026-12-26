@@ -147,6 +147,11 @@ re-read against the remembered line before anything is removed. Without
 ui.nvim there is no dialog, and without a dialog the key degrades to `dd`
 rather than deleting a file unasked.
 
+What is at the path is noted when `DD` is pressed. When it was replaced,
+written to or removed by the time of the answer, or when that cannot be told
+(a lib.nvim too old to compare), nothing is deleted, the line stays, and the
+message says so.
+
 `DD` shadows the built-in `D` for 'timeoutlen' in Markdown buffers; that is
 the trade the key makes, and `keymaps.delete_link_file` moves or disables it.
 
