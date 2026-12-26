@@ -3,7 +3,7 @@
 | Command | Does |
 | --- | --- |
 | `:Markdown toc` | Generate or update the table of contents |
-| `:Markdown links` | `show` lists and opens links in a picker, `check` flags dead ones, `create` writes links for a directory tree |
+| `:Markdown links` | `show` lists and opens links in a picker, `check` flags dead ones, `create` copies links for a directory tree to the clipboard |
 | `:Markdown create fs` | Create the files and folders the local links point at |
 | `:Markdown refs` | Sync `#anchor` links and the TOC with renamed headings |
 | `:Markdown table` | GFM formatter, alignment, CSV import/export, linting, flavor conversion |
@@ -11,7 +11,7 @@
 | `:Markdown table list` | Every table of a scope in a picker, with a preview of the file or the formatted table |
 | `:Markdown table convert` | Rewrite a table between GFM, org, box-drawing, CSV and TSV and report what the target cannot keep |
 | `:Markdown table truncate` | Show over-wide table cells cut with `…` (display only) and read the full text in a popup |
-| `:MDTable*` | Twelve standalone commands: width-limited wrap and unwrap, row and column folding, CSV round-trip, lint |
+| `:MDTable*` | Sixteen standalone commands: width-limited wrap and unwrap, row and column folding, CSV round-trip, lint |
 | `:TableView*` | The floating table browser and its export toggle |
 | `:Markdown scope` | Treat the fenced code block under the cursor as its own sub-document |
 | `:Markdown headline_spacing` | Enforce blank-dash-blank spacing between H2+ sections |

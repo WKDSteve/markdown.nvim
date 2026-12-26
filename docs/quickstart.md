@@ -17,11 +17,12 @@ Then the rest of the everyday set:
 :Markdown export pdf     " the buffer to PDF, via pdfport.nvim
 ```
 
-Rest the cursor on any link and a small float previews what it points at — an
-image, a PDF's first page, another file's section, a directory listing, an
-in-page anchor, a URL — or says the target does not exist. A path written as
-plain text hovers the same way, in any filetype: `./assets/diagram.png` in a
-code comment, or a truncated `...nvim/init.lua:42` out of a log. That float is
+Rest the cursor on a link to a picture or a PDF and a small float previews it.
+For anything else (another file's section, a directory listing, an in-page
+anchor, a missing target) ask with `:Hover show`; web links stay quiet until
+switched on. A path written as plain text works the same way, in any filetype:
+`./assets/diagram.png` in a code comment, or a truncated `...nvim/init.lua:42`
+out of a log. That float is
 [hover.nvim](https://github.com/WKDSteve/hover.nvim); the detail is
 [hover.md](hover.md).
 

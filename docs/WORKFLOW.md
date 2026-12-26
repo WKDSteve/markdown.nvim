@@ -18,7 +18,7 @@ the TOC and fixes the spacing in one keystroke, so there is no separate
 `--no-sep` if a particular run shouldn't touch spacing (e.g. inside a
 fenced-scope block where you don't want the outer separator convention).
 
-`count` sets the max heading level shown (`3<leader>toc` = H1–H3). Rerunning
+`count` sets the max heading level shown (`3<leader>toc` = H2–H3 with the default `toc.min_level = 2`). Rerunning
 with a different count re-derives the TOC from scratch — it doesn't merge
 with whatever was there.
 

@@ -31,8 +31,9 @@ the first time `setup()` runs; `vim.g.lib_nvim_deps_disabled_plugins =
 ## Setup
 
 The plugin is FileType-scoped, so `ft = { "markdown", "mdx", "md" }` is the
-natural lazy trigger. Use `lazy = false` / eager loading only if you want the
-`:Markdown` command available before opening a Markdown buffer.
+natural lazy trigger. The `:Markdown` command is registered with the first
+Markdown buffer, so loading the plugin eagerly does not make it available
+earlier.
 
 ### lazy.nvim
 
