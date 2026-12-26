@@ -275,7 +275,10 @@ local EXACT_BELOW = 2 ^ 53
 
 ---@param st { dev: number, ino: number }
 ---@return boolean
-local function exact_numbers(st) return st.dev < EXACT_BELOW and st.ino < EXACT_BELOW end
+local function exact_numbers(st)
+  -- a number with its highest bit set (NTFS) arrives negative, and is rounded just the same
+  return math.abs(st.dev) < EXACT_BELOW and math.abs(st.ino) < EXACT_BELOW
+end
 
 --- What two stat results say about being one file: lib.nvim's `same_file`, or with an older lib.nvim the numbers
 --- alone. nil: they cannot tell.
