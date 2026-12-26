@@ -238,7 +238,8 @@ For a session, without touching the config:
 Both come from hover.nvim, like the rest of the framework, and they apply in
 every filetype — a URL in a Lua comment or a `.txt` hovers the same way, from
 hover.nvim's own bare-URL source. markdown.nvim contributes only the *finding*
-of links inside markdown (inline links, autolinks, reference links).
+of links inside markdown (inline links, autolinks, raw HTML targets; not
+reference-style `[text][ref]` links).
 
 Fetched results are cached per target for the session, so a server that has
 since recovered keeps showing its old status until the cache is dropped —
@@ -374,7 +375,7 @@ computer opens at once.
   and *restored* — not deleted — when it closes, since the float is
   unfocusable and can hold no mapping of its own.
 - **No fallback to "the only link on the line".** Unlike the link *opener*
-  (`ml`), which will act on a line's single link wherever the cursor is, a
+  (`ma`), which will act on a line's single link wherever the cursor is, a
   hover only fires when the cursor is genuinely on the link — otherwise it
   would pop up while you type unrelated text.
 - **Relative targets resolve against the document's own directory**, not

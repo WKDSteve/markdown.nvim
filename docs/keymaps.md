@@ -90,11 +90,13 @@ in your config, or let the plugin handle it via the FileType autocmd.
 | `<2-LeftMouse>` | n | On a checkbox: step it. Else open anchor / image / URL / file under cursor |
 | `<C-CR>`, `<S-CR>` | n | Step the checkbox of the cursor line (needs a terminal with CSI-u / Kitty keys) |
 | `<leader>mx` | n | Step the checkbox of the cursor line, in every terminal |
-| `<C-LeftMouse>` | n | Same |
-| `ma` | n | Same |
+| `<C-LeftMouse>` | n | Open anchor / image / URL / file under cursor (checkboxes are not stepped) |
+| `ma` | n | Same, keyboard only (no checkbox stepping, no heading fold) |
 | `mi` | n | Open image under cursor |
 | `mj` | n | Jump to anchor under cursor |
 | `DD` | n | Delete the line and the file its first link points at, after a confirmation dialog; plain `dd` otherwise |
+
+On a heading, `<2-LeftMouse>` and `<C-LeftMouse>` toggle its fold instead.
 
 ## Bold wrap / link wrap
 

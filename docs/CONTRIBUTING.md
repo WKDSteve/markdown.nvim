@@ -27,8 +27,8 @@ search.
   installs is buffer-local, put there by a `FileType` autocommand; only
   `:Markdown` itself is global. A change that touches a global option, a global
   keymap or a non-Markdown buffer is a bug, not a feature — the one deliberate
-  exception is the bare-path hover, which is opt-in and lives in
-  [`hover.md`](hover.md).
+  exception is the link and path hover, which is on by default in every
+  filetype (`hover.filetypes`, see [`hover.md`](hover.md)).
 - **In-buffer rendering is native and display only** (`core/render.lua`,
   `core/table_render.lua`: extmarks, never a text change). Browser preview,
   image previews and PDF export are delegated to mdview.nvim, images.nvim and
@@ -75,8 +75,9 @@ search.
 
 1. Put the logic in `lua/markdown/core/` — a function over lines or a buffer
    that returns data. Commands render, core computes.
-2. Add the subcommand module under `lua/markdown/commands/` and route it in
-   `lua/markdown/bindings/`, with completion.
+2. Add the subcommand module under `lua/markdown/commands/` and register it in
+   the `commands` table of `commands/init.lua`, with completion (the
+   `:Markdown` routes are built from that table).
 3. Resolve the target region through `lua/markdown/scope/`, never by scanning
    for a fence yourself.
 4. Add a spec under `TESTS/`.
@@ -92,8 +93,8 @@ The dispatcher in `handler/init.lua` decides what is under the cursor and hands
 it to a handler.
 
 1. Add the handler under `lua/markdown/handler/`, taking the resolved target.
-2. Register the recognizer with the dispatcher rather than adding a branch to
-   an existing handler.
+2. Add its recognizer as a branch of `handle_cursor_action` in
+   `handler/init.lua`; the order of the branches is the priority.
 3. Resolve paths through `util/path.lua` — buffer directory first, then cwd,
    Windows-safe — and open through `util/platform.lua`. Before anything looks at
    a path from a document, ask `util/share.lua` whether it is on another computer.
@@ -114,9 +115,10 @@ bash scripts/test.sh
 
 Exit 0 is a pass. The script finds testing.nvim, lib.nvim, hover.nvim and
 color_my_ascii.nvim via `$<NAME>_DIR` (for example `$LIB_NVIM_DIR`),
-`.deps/<name>`, a sibling checkout or the plugin manager's directory, and exits
-1 naming all four places when one is missing. [GitHub Actions](../.github/workflows/ci.yml) runs it plus
-stylua and luacheck on every push and pull request to `main`.
+`.deps/<name>`, a sibling checkout, the plugin manager's directory,
+`$REPOS_DIR/<name>` or next to the main checkout of a worktree, and exits 1
+(3 with `ci`) naming all places when one is missing. [GitHub Actions](../.github/workflows/ci.yml) runs it plus
+stylua and luacheck on pushes to `main` and `ci/**` and on pull requests.
 
 ## Workflow
 

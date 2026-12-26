@@ -28,7 +28,8 @@
 A self-contained Markdown toolkit for Neovim, behind one `:Markdown` command.
 Headings and folding, GFM tables, links and references, and a cursor-action
 dispatcher that opens whatever is under the cursor — all of it FileType-scoped,
-with no side effects on any buffer that is not Markdown.
+except the link hover, which by default attaches in every filetype
+(`hover.filetypes`).
 
 ---
 

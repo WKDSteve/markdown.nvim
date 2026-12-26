@@ -43,8 +43,8 @@ GFM table (`tableize`), and jump between cells.
   count-aware `{n}]|`) — ids covered under
   [keymaps.md](../keymaps.md#tableview) and the `table_next_cell`/
   `table_prev_cell` ids
-- Requires `lib.nvim.debounce.buffer` for its auto-format debounce (the one
-  hard runtime dependency beyond `lib.nvim.bindings.usercmd.composer`).
+- Uses `lib.nvim.debounce.buffer` for its auto-format debounce (lib.nvim is a
+  required dependency).
 - `table_mode.insert_row(bufnr, row0, "below"|"above")` inserts an empty,
   column-matched row next to a table data row, aligns the table, and lands
   the cursor in the new row's first cell in insert mode — the table analogue
@@ -237,8 +237,7 @@ which counts the cells of such a row, and for the continuation-row fold).
   `CursorHold` in any table cell, `table.popup = false` opts out
   The marker must be one display column wide (anything else falls back to the
   default); a double-width character at the cut is filled up so the rows keep one
-  width; tables inside fenced code blocks are left alone. The whole buffer is
-  re-laid-out on a change (no visible-range limit); `table.render` is the
-  incremental alternative.
+  width; tables inside fenced code blocks are left alone. Only the rows in and
+  around the windows are laid out, and again after scrolling.
 - **Needs:** `conceallevel >= 2` (set window-locally while on, then restored);
   the cursor line shows its full text unless `concealcursor` includes the mode

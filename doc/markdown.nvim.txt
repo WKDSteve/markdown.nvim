@@ -48,10 +48,11 @@ CONTENTS                                           *markdown.nvim-contents*
 ==============================================================================
 1. INTRODUCTION                                     *markdown.nvim-intro*
 
-markdown.nvim is a self-contained Markdown toolkit for Neovim. All features
-are FileType-scoped: keymaps and user commands are installed only for Markdown
-buffers, and nothing is registered globally beyond one :Markdown command and
-the :checkhealth handler.
+markdown.nvim is a self-contained Markdown toolkit for Neovim. Keymaps and
+buffer commands are installed only for Markdown buffers. Global are the
+:Markdown command (registered with the first Markdown buffer), the
+:checkhealth handler and the link hover, which by default attaches in every
+filetype (`hover.filetypes`).
 
 Included subsystems:
   * Heading navigation and level shifting (count-aware)
@@ -81,11 +82,13 @@ Included subsystems:
 
   * Neovim >= 0.11
   * lib.nvim (https://github.com/WKDSteve/lib.nvim) — REQUIRED. Supplies
-    the :Markdown/:TableView* command layer (lib.nvim.bindings.usercmd.composer) and
-    core/table_mode.lua's buffer debouncing.
+    the :Markdown/:TableView* command layer, keymap and autocmd helpers, the
+    config merge, debouncing and more.
+  * hover.nvim (https://github.com/WKDSteve/hover.nvim) — optional, needed
+    for the link hover.
 
-No other external tools required. Every other feature uses built-in Neovim
-APIs.
+Some features delegate to further optional plugins and tools, named in their
+sections.
 
 ==============================================================================
 3. INSTALLATION                                *markdown.nvim-installation*
@@ -614,10 +617,11 @@ invoked; disabled keymaps and autocmds are never installed. The legacy
 ------------------------------------------------------------------------------
 5.8 hover (link preview)                        *markdown.nvim-config-hover*
 
-Rest the cursor on a link and a small float previews what it points at: an
-image, a PDF's first page, another file's section, a directory listing, an
-in-page anchor, a URL -- or, when the target does not exist, that fact,
-which is often the most useful answer of all.
+A small float previews what a link points at: an image, a PDF's first page,
+another file's section, a directory listing, an in-page anchor, a URL -- or,
+when the target does not exist, that fact. By default only images, PDFs (and
+commit ids) open by themselves when the cursor rests; ask for the rest with
+`:Hover show`, or widen hover.nvim's `auto_hover`.
 >
     require("markdown").setup({
       hover = {
@@ -821,8 +825,9 @@ Dispatch priority:
   2. HTML anchor link (`<a href="#id">`, etc.).
   3. External file link with optional fragment (`file.md#anchor`).
   4. Image (`![alt](path)`, `<img src="...">`).
-  5. URL (`https?://...`).
-  6. Local file (`[text](path)`).
+  5. Links and URLs on the line: the one under the cursor, or the only one
+     on the line; with several and the cursor on none, a picker.
+  6. Otherwise a bare file path on the line.
 
 Opening rules:
   * URLs open in the default browser through a chain of openers (Windows:
@@ -1416,7 +1421,7 @@ is deleted.
   the TOC generator.
 
   The picker backend is set by the `list.picker` option (same values and
-  fallback behavior as `links.picker`, see |markdown.nvim-config-links|).
+  fallback behavior as `links.picker`, see |markdown.nvim-config-general|).
 
 ------------------------------------------------------------------------------
 7.11 :Markdown image                                      *:Markdown-image*

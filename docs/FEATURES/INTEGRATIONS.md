@@ -76,7 +76,7 @@ context-menu entry shape, for a host menu dispatcher to compose.
 
 - **Module:** `integrations/menu.lua`
 - **Config:** `menu.enable` (default `true`), `menu.fold`/`menu.toc`/
-  `menu.refs` (per-entry opt-out)
+  `menu.refs`/`menu.checkbox`/`menu.mdview`/`menu.image` (per-entry opt-out)
 
 ## Picker backends
 
@@ -101,13 +101,14 @@ Every other default key carries its own `desc`, no group needed.
 
 ## lib.nvim (required, not soft)
 
-- **Module:** `bindings/usrcmds.lua` (the command layer), `core/table_mode.lua` (the debounce)
+- **Module:** used throughout: the command layer, the keymap registry, autocmd helpers, config merge, debouncing
 - **Dependency:** lib.nvim — hard, not soft: without it the commands do not exist
 
-Not an optional integration — the one hard runtime dependency. Supplies the
-`:Markdown`/`:TableView*`/`:MDTable*` command layer
-(`lib.nvim.bindings.usercmd.composer`) and `core/table_mode.lua`'s auto-format
-debounce (`lib.nvim.debounce.buffer`).
+Not an optional integration — the one hard runtime dependency. Supplies, among
+other things, the `:Markdown`/`:TableView*`/`:MDTable*` command layer
+(`lib.nvim.bindings.usercmd.composer`), the keymap and autocmd helpers, the
+config merge and `core/table_mode.lua`'s auto-format debounce
+(`lib.nvim.debounce.buffer`).
 
 **`conceallevel`.** The native renderer, the table grid and table truncate all need `conceallevel >= 2`.
 `core/conceal_guard.lua` raises it per window, remembers the original once however many of them are on,

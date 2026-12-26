@@ -261,13 +261,13 @@ require("markdown").setup({
   },
 
   -- Following an image target with `mi`. When an in-Neovim preview provider is
-  -- installed — snacks.nvim (Snacks.image) or image.nvim, both soft deps —
+  -- installed — images.nvim, snacks.nvim (Snacks.image) or image.nvim, all soft deps —
   -- the image can be rendered in a floating window instead of being handed to
   -- the system viewer:
   --   "ask"     → prompt "System app" vs. "Preview in Neovim" (default)
   --   "preview" → always preview in Neovim, no prompt
   --   "system"  → always use the system viewer, no prompt (pre-option behaviour)
-  -- With neither provider installed, every value behaves like "system".
+  -- With no provider installed, every value behaves like "system".
   -- A remote (http/https) image always goes to the system handler, and a
   -- failed preview falls back to it too, so `mi` always shows the image.
   image = {

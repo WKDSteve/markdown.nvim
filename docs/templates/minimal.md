@@ -27,26 +27,25 @@ require("markdown").setup({
 ```lua
 require("markdown").setup({
   features = {
-    just_enable = { "toc", "fold" },
+    just_enable = { "toc", "fold", "keymaps" }, -- the heading keys belong to "keymaps"
   },
 })
 ```
 
 ## Everything except keymaps (you bind your own keys)
 
-This is the one case where `disable` (not `just_enable`) is the right tool:
-`just_enable` would also drop every non-keymap feature you didn't list.
+Use `enable_keymaps = false`. Disabling the `keymaps` feature alone is not
+enough: the TOC, table and render keys belong to their own features. The
+TableView keys (`<leader>tv*`) follow the `tableview` feature.
 
 ```lua
 require("markdown").setup({
-  features = {
-    disable = { "keymaps" },
-  },
+  enable_keymaps = false,
 })
 ```
 
 Then map the actions yourself via `require("markdown").actions` — see
-[docs/keymaps.md](../keymaps.md) for the full actions table.
+[docs/BINDINGS.md](../BINDINGS.md) for the full actions table.
 
 ## Turn everything off, re-enable one thing
 

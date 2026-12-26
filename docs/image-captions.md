@@ -31,7 +31,7 @@ and in LaTeX/PDF into a real floating `figure` with a `\caption`. The alt
 text becomes the caption; put an empty alt (`![](x.png)`) to opt out of the
 figure for one image.
 
-Why this one first: it is plain markdown. Hover, `mi`, `ml`,
+Why this one first: it is plain markdown. Hover, `mi`, `ma`,
 `:Markdown links check`, `:Image zen`, `:Image gallery` and dead-link
 diagnostics all see it because there is nothing unusual to see. Nothing in
 the toolchain has to be taught anything.
@@ -118,7 +118,7 @@ This applies to:
 
 - **hover** — the float previews the image from any line of the figure
 - **`ma` / `mi`** — the cursor-action dispatcher and the image handler
-- **`ml` / `:Markdown links show`** — HTML targets appear in the picker
+- **`:Markdown links show`** — HTML targets appear in the picker
 - **`:Markdown links check`** — a dead `<img src>` is now a diagnostic
 - **images.nvim** — `:Image zen`, `:Image gallery`, `:Image orphans` and the
   hover float all route their line scan through this plugin when it is
