@@ -141,6 +141,37 @@ return function(H)
     eq(vim.uv.fs_stat(root .. "/target.md"), nil, "answering yes deletes the file")
     eq(table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), ","), "", "and the line with it")
 
+    -- ── The file is another one by the time of the answer ──────────────────
+    -- Something else is put at the path while the dialog is open (a new
+    -- screenshot of the same name, a checkout): "yes" was not about that one.
+    local swapped = root .. "/swapped.md"
+    local function write(text)
+      local handle = assert(io.open(swapped, "w"), "fixture write: swapped.md")
+      handle:write(text)
+      handle:close()
+    end
+    write("the file the question is about\n")
+
+    local answered = false
+    package.loaded["ui.kit.confirm"] = {
+      open = function(opts)
+        assert(os.remove(swapped))
+        write("another file, put there while the question was open\n")
+        opts.on_answer(true)
+        answered = true
+      end,
+    }
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "see [T](swapped.md)" })
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    link_delete.run(buf)
+    ok(vim.wait(5000, function() return answered end, 20), "the dialog was reached")
+    ok(vim.uv.fs_stat(swapped) ~= nil, "the file that took its place stays")
+    eq(
+      table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), ","),
+      "see [T](swapped.md)",
+      "and so does the line"
+    )
+
     package.loaded["ui.kit.confirm"] = real_confirm
   end)
 

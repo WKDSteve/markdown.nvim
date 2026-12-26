@@ -23,7 +23,9 @@
 --- links resolve to the same file. It runs async (ripgrep prefilter), so the
 --- dialog appears a moment after the key rather than blocking on the scan --
 --- and because the buffer can move in that moment, the line is re-read and
---- compared before anything is deleted.
+--- compared before anything is deleted. The file can change as well (a new
+--- screenshot of the same name, a checkout, a sync): what lies at the path is
+--- noted before the search and compared again after the answer.
 
 local link_scan = require("markdown.core.link_scan")
 local path = require("markdown.util.path")
@@ -218,6 +220,21 @@ local function search_roots(target, self_file)
 end
 
 ---@internal
+--- Note what lies at `target` now, and answer later whether it is still that.
+--- false also when that cannot be told (no lib.nvim that can compare, or the
+--- file is gone): the caller then deletes nothing.
+---@param target string
+---@return fun(): boolean
+local function remember(target)
+  local ok_trash, trash = pcall(require, "lib.nvim.fs.trash")
+  if not ok_trash or not trash.identity or not trash.is_same then
+    return function() return false end
+  end
+  local id = trash.identity(target)
+  return function() return trash.is_same(target, id) end
+end
+
+---@internal
 --- `file_refs.find_references_async` over several folders, one after the other.
 ---@param roots string[]
 ---@param target string
@@ -272,6 +289,7 @@ function M.run(bufnr)
   end
 
   local self_file = api.nvim_buf_get_name(bufnr)
+  local unchanged = remember(cand.resolved)
 
   local roots = search_roots(cand.resolved, self_file)
   local searched = false
@@ -307,6 +325,15 @@ function M.run(bufnr)
         local still = api.nvim_buf_get_lines(bufnr, lnum - 1, lnum, false)[1]
         if still ~= line then
           notify.warn("line changed while the dialog was open -- nothing deleted")
+          return
+        end
+
+        if not unchanged() then
+          notify.warn(
+            cand.resolved
+              .. " was replaced, changed or removed since DD was pressed, "
+              .. "or that cannot be told -- nothing deleted"
+          )
           return
         end
 
