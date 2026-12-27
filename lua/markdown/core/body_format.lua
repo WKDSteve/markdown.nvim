@@ -68,14 +68,27 @@ local function apply_plain(line, fn)
   return table.concat(out), true
 end
 
+--- `apply_plain` for a marker-stripping op: a thematic break and the `*`/`+` of a list item are structure, not
+--- emphasis, and stay (also inside a block quote).
+---@param line string
+---@param fn fun(text: string): string
+---@return string line
+---@return boolean changed
+local function strip_markers(line, fn)
+  if is_thematic_break((line:gsub("^[%s>]*", ""))) then return line, false end
+  local prefix = line:match("^[%s>]*[*+]%s+") or ""
+  local rest, changed = apply_plain(line:sub(#prefix + 1), fn)
+  return prefix .. rest, changed
+end
+
 --- Per-line ops: `line -> (line, changed)`. `collapse-blank-lines` is not
 --- here -- it needs neighboring lines, so it runs as its own whole-buffer
 --- pass in `format_lines` below.
 ---@type table<string, fun(line: string): string, boolean>
 local LINE_OPS = {
-  ["strip-bold"] = function(line) return apply_plain(line, emphasis.strip_bold) end,
+  ["strip-bold"] = function(line) return strip_markers(line, emphasis.strip_bold) end,
   ["strip-strikethrough"] = function(line) return apply_plain(line, emphasis.strip_strikethrough) end,
-  ["strip-emphasis"] = function(line) return apply_plain(line, emphasis.strip_all) end,
+  ["strip-emphasis"] = function(line) return strip_markers(line, emphasis.strip_all) end,
   ["trim-trailing-space"] = function(line)
     -- Two or more trailing spaces after real content is a hard line break
     -- (GFM): normalized down to exactly two, never stripped to zero. A
