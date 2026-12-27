@@ -14,6 +14,29 @@ local M = {}
 ---@return boolean
 local function is_h2_or_more(line) return line:match("^##+%s") ~= nil end
 
+---Whether `lines[i]` is the underline of a setext heading (`---` directly under a paragraph), not a rule: without
+---the text above it the heading is gone.
+---@internal
+---@param lines string[]
+---@param i integer
+---@return boolean
+local function is_underline(lines, i)
+  if lines[i] ~= "---" then return false end
+  local above = vim.trim(lines[i - 1] or "")
+  return above ~= ""
+    and above ~= "---"
+    and not above:match("^[#>|<]")
+    and not above:match("^[-*+]%s")
+    and not above:match("^%d+[.)]%s")
+    and not above:match("^```")
+    and not above:match("^~~~")
+end
+
+---@internal
+---@param line string
+---@return boolean
+local function is_blank_or_rule(line) return line == "---" or not line:match("%S") end
+
 ---@internal
 ---@param lines string[]
 ---@param start_idx integer
@@ -40,8 +63,7 @@ end
 local function find_section_end(lines, heading_idx, next_heading_idx)
   local search_end = next_heading_idx and (next_heading_idx - 1) or #lines
   for i = search_end, heading_idx + 1, -1 do
-    local line = lines[i] or ""
-    if line ~= "---" and line:match("%S") then return i end
+    if is_underline(lines, i) or not is_blank_or_rule(lines[i] or "") then return i end
   end
   return heading_idx
 end
@@ -133,8 +155,7 @@ local function ensure_final_closer(bufnr, track)
   -- Last line of actual content in the final section.
   local section_end = last_heading
   for i = n, last_heading + 1, -1 do
-    local l = lines[i] or ""
-    if l ~= "---" and l:match("%S") then
+    if is_underline(lines, i) or not is_blank_or_rule(lines[i] or "") then
       section_end = i
       break
     end
