@@ -252,6 +252,26 @@ local function find_in(roots, target, callback)
   step(1)
 end
 
+--- A search that answers within this long is taken to be answered at once.
+M.PROMPT_MS = 300
+
+---@internal
+--- Whether the dialog still comes right after the key: soon, and in the same mode, window, buffer and cursor position.
+---@param bufnr integer
+---@return fun(): boolean
+local function stayed_since_the_key(bufnr)
+  local function place()
+    local win = api.nvim_get_current_win()
+    local cursor = api.nvim_win_get_cursor(win)
+    return table.concat(
+      { api.nvim_get_mode().mode, win, api.nvim_get_current_buf(), cursor[1], cursor[2] },
+      ":"
+    ) .. ":" .. api.nvim_buf_get_changedtick(bufnr)
+  end
+  local at, since = place(), vim.uv.hrtime()
+  return function() return (vim.uv.hrtime() - since) / 1e6 < M.PROMPT_MS and place() == at end
+end
+
 --- After how long a search that still runs is announced: without a word, `DD` looks as if it had done nothing.
 M.HINT_MS = 1000
 
@@ -292,6 +312,7 @@ function M.run(bufnr)
   local unchanged = remember(cand.resolved)
 
   local roots = search_roots(cand.resolved, self_file)
+  local undisturbed = stayed_since_the_key(bufnr)
   local searched = false
   vim.defer_fn(function()
     if searched then return end
@@ -315,8 +336,13 @@ function M.run(bufnr)
       return
     end
 
-    confirm.open({
+    -- A question that comes late pops up under the reader's hands, and the `y` of a `yy` would delete the file. `ask`
+    -- takes no answer for a moment and does not close another dialog; leaving it still answers no.
+    local show = confirm.open
+    if not undisturbed() and type(confirm.ask) == "function" then show = confirm.ask end
+    show({
       title = "markdown.nvim",
+      keep_on_focus_lost = false,
       question = question(cand, count_others(refs, self_file, lnum), determined),
       on_answer = function(yes)
         if not yes then return end
