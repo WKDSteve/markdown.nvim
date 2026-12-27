@@ -179,9 +179,13 @@ function M.update_markdown_toc(header_line, opts)
   local existing_start, existing_end
   do
     local re = "^%s*" .. vim.pesc(header_line) .. "%s*$"
+    -- a header shown in a code block is an example: rewriting from there would replace the code
+    local quoted = require("markdown.util.fence").mask(
+      vim.api.nvim_buf_get_lines(bufnr, scan_lower - 1, scan_upper, false)
+    )
     for i = scan_lower, scan_upper do
       local l = vim.api.nvim_buf_get_lines(bufnr, i - 1, i, false)[1]
-      if l and l:match(re) then
+      if l and l:match(re) and not quoted[i - scan_lower + 1] and not excluded(i) then
         existing_start = i
         for j = i + 1, scan_upper do
           local lj = vim.api.nvim_buf_get_lines(bufnr, j - 1, j, false)[1]
