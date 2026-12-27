@@ -113,7 +113,8 @@ function M.sanitize_line(line)
     for _, span in ipairs(code) do
       if pos >= span[1] and pos <= span[2] then return nil end
     end
-    local inner = paren:sub(2, -2)
+    -- Markdown allows blanks before the target: `( https://…)` is that URL, not a file that starts with a blank
+    local pre, inner = paren:sub(2, -2):match("^(%s*)(.*)$")
     local lead, target, rest = inner:match("^(%s*<)([^<>]*)(>.*)$")
     if not target then
       lead, target, rest = "", inner:match("^(%S+)(%s+[\"'(].*)$")
@@ -123,7 +124,7 @@ function M.sanitize_line(line)
     end
     local sane, did_change = M.sanitize_target(target)
     if did_change then changed = changed + 1 end
-    return prefix .. "(" .. lead .. sane .. rest .. ")"
+    return prefix .. "(" .. pre .. lead .. sane .. rest .. ")"
   end)
   return new_line, changed
 end
