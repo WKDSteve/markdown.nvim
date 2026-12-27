@@ -114,6 +114,35 @@ local function segment(s) return inline_segment.segment(s) end
 ---@return string
 local function strip_emphasis(s) return emphasis.strip_all(s) end
 
+-- one UTF-8 character: a lead byte and its continuation bytes. `%a`, `%l` and `%u` know ASCII only.
+local CHAR = "[\1-\127\194-\244][\128-\191]*"
+
+--- Whether the character is a letter, of any language.
+---@param char string
+---@return boolean
+local function is_letter(char)
+  if #char == 1 then return char:match("%a") ~= nil end
+  local class = vim.fn.charclass(char)
+  return class == 2 or class > 3
+end
+
+--- Where the first letter of `s` is.
+---@param s string
+---@return integer? from, string? char
+local function first_letter(s)
+  for from, char in s:gmatch("()(" .. CHAR .. ")") do
+    if is_letter(char) then return from, char end
+  end
+end
+
+---@param s string
+---@param from integer
+---@param char string
+---@return string
+local function upper_at(s, from, char)
+  return s:sub(1, from - 1) .. vim.fn.toupper(char) .. s:sub(from + #char)
+end
+
 --- Uppercase the first letter of `word`, unless it already carries an
 --- uppercase letter past the first: `API`, `iPhone`, `GitHub` are spelled the
 --- way their author meant them, and a capitalization pass that "fixes" them is
@@ -123,8 +152,11 @@ local function strip_emphasis(s) return emphasis.strip_all(s) end
 ---@param word string
 ---@return string
 local function capitalize_word(word)
-  if word:sub(2):match("%u") then return word end
-  return (word:gsub("^%l", string.upper))
+  local from, char = first_letter(word)
+  if not from then return word end
+  local rest = word:sub(from + #char)
+  if vim.fn.tolower(rest) ~= rest then return word end
+  return upper_at(word, from, char)
 end
 
 --- Apply `capitalize = "title"` across every plain segment.
@@ -135,13 +167,14 @@ end
 ---@param segs Mkdn.HeadingFormat.Segment[]
 ---@param stopwords table<string, boolean>
 local function apply_title_case(segs, stopwords)
-  local WORD = "[%a][%w'%-]*"
+  -- bytes beyond ASCII belong to the word; a run without a letter (a dash, say) is not counted
+  local WORD = "[%a\128-\255][%w'%-\128-\255]*"
 
   local total = 0
   for _, seg in ipairs(segs) do
     if not seg.verbatim then
-      for _ in seg.text:gmatch(WORD) do
-        total = total + 1
+      for word in seg.text:gmatch(WORD) do
+        if first_letter(word) then total = total + 1 end
       end
     end
   end
@@ -152,6 +185,7 @@ local function apply_title_case(segs, stopwords)
     if not seg.verbatim then
       seg.text = (
         seg.text:gsub(WORD, function(word)
+          if not first_letter(word) then return word end
           seen = seen + 1
           if seen == 1 or seen == total then return capitalize_word(word) end
           if stopwords[word:lower()] then return word:lower() end
@@ -166,14 +200,14 @@ end
 ---@param segs Mkdn.HeadingFormat.Segment[]
 local function apply_first_capital(segs)
   for _, seg in ipairs(segs) do
-    if not seg.verbatim and seg.text:match("%a") then
-      seg.text = (seg.text:gsub("(%a)", string.upper, 1))
+    local from, char = first_letter(seg.text)
+    if from then
+      -- A protected segment carrying letters (a code span opening the heading)
+      -- is the heading's first word, and it is quoted content: stop rather than
+      -- capitalize whatever plain word happens to come after it.
+      if not seg.verbatim then seg.text = upper_at(seg.text, from, char) end
       return
     end
-    -- A protected segment carrying letters (a code span opening the heading)
-    -- is the heading's first word, and it is quoted content: stop rather than
-    -- capitalize whatever plain word happens to come after it.
-    if seg.verbatim and seg.text:match("%a") then return end
   end
 end
 
