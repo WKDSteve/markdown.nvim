@@ -237,7 +237,10 @@ function M.update_markdown_toc(header_line, opts)
         seen_count[base] = count + 1
         if level >= min_level and level <= max_level then
           local indent = string.rep("  ", math.max(0, level - 1))
-          table.insert(toc_lines, indent .. string.format("%s [%s](#%s)", marker, title, anchor))
+          -- a link inside the entry's own link would break both
+          local label = slug_mod.link_text(title)
+          if label == "" then label = title end
+          table.insert(toc_lines, indent .. string.format("%s [%s](#%s)", marker, label, anchor))
         end
       end
     end

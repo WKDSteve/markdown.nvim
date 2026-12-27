@@ -26,6 +26,26 @@ local function keep_wide(char)
   return (class == 2 or class > 3) and char or ""
 end
 
+--- The title as a reader sees it: a link is its text, an image is nothing. A code span keeps what it holds.
+---@param title string
+---@return string
+function M.link_text(title)
+  local code_spans = require("markdown.core.link_scan").code_spans
+  local replaced
+  repeat -- inside out: the image of a badge first, then the link around it
+    local spans = code_spans(title)
+    replaced = false
+    title = title:gsub("()(!?)%[([^%[%]]*)%]%b()", function(at, bang, text)
+      for _, span in ipairs(spans) do
+        if at >= span[1] and at <= span[2] then return nil end
+      end
+      replaced = true
+      return bang == "!" and "" or text
+    end)
+  until not replaced
+  return vim.trim(title)
+end
+
 ---@param title string
 ---@param opts? { style?: "gfm"|"keep-case", separator?: string }
 ---@return string
@@ -34,6 +54,7 @@ function M.slugify(title, opts)
   local sep = opts.separator or "-"
 
   -- `string.lower` knows ASCII only
+  title = M.link_text(title)
   local s = opts.style == "keep-case" and title or vim.fn.tolower(title)
   s = s:gsub("%s+", "-")
   s = s:gsub("[\194-\244][\128-\191]+", keep_wide)
