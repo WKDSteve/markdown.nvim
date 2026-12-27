@@ -185,12 +185,12 @@ function M.reconcile(bufnr, opts)
     local header = conf.toc_header
       or (require("markdown.config").get().toc or {}).header
       or "## Table of content"
-    local total = api.nvim_buf_line_count(bufnr)
+    local lines = api.nvim_buf_get_lines(bufnr, 0, -1, false)
+    local in_code = require("markdown.util.fence").mask(lines)
     local re = "^%s*" .. vim.pesc(header) .. "%s*$"
     local has_toc = false
-    for i = 1, total do
-      local l = api.nvim_buf_get_lines(bufnr, i - 1, i, false)[1]
-      if l and l:match(re) then
+    for i, l in ipairs(lines) do
+      if not in_code[i] and l:match(re) then
         has_toc = true
         break
       end
