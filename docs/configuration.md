@@ -216,7 +216,21 @@ require("markdown").setup({
     -- Width-limited table wrapping (:MDTable* commands); off by default.
     -- See docs/table-wrap.md for the full option list, directives, profiles,
     -- and API hooks.
-    wrap = { enabled = false, auto = false, min = 3, max = nil, pad = 1 },
+    wrap = {
+      enabled = false, -- true: plain `:Markdown table format` / table mode wrap too
+      auto = false,    -- fit the columns to the window instead of a fixed `max`
+      min = 3,         -- narrowest column; at least 3 with flavor "github"
+      max = nil,       -- widest column, nil = no limit of its own
+      pad = 1,         -- spaces on each side of a cell
+      join = " ",      -- what joins the continuation rows again on unwrap/reflow: " " | "<br>"
+      soft_break_chars = "/._-?,&=#@:", -- a long word may also break after these
+      continuation_marker = "↳",        -- sign next to a continuation row (2 characters); "" = none
+      flavor = "github",                -- "github": spaced separator, 3 dashes or more | "loose": compact
+      auto_resize = false,              -- reflow tables with `auto` after a window or editor resize
+      resize_debounce_ms = 300,         -- wait after the last resize event before that reflow
+      selective_reflow = false,         -- on save, re-wrap the tables changed since the last save
+                                        -- (all on the first one); needs `enabled = true`
+    },
     wrap_profiles = {
       compact = { auto = false, min = 4, max = 20, pad = 0 },
       docs    = { auto = true,  min = 10, max = 40, pad = 1 },
