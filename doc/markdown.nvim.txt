@@ -1637,7 +1637,8 @@ sign (virtual text only; the buffer text stays clean GFM).
 
 :MDTableFromCSV [path]
   Inserts a GFM table below the cursor, parsed from CSV (`path` or the `+`
-  register).
+  register). For both commands `path` is the rest of the line, so it may
+  hold blanks.
 
 Configuration (`table.wrap`, `table.wrap_profiles`; see
 |markdown.nvim-config-table|): `enabled`, `auto`, `min`, `max`, `pad`,
