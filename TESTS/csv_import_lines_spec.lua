@@ -13,6 +13,15 @@ return function(H)
   end
   H.eq(parsed({ 'a,"x', 'y",c', "d,e,f" }), "a|x y|c/d|e|f", "one cell over two lines")
   H.eq(parsed({ "a,b\r", "c,d\r" }), "a|b/c|d", "CRLF")
+  local bom = "\239\187\191"
+  H.eq(
+    parsed({ bom .. "a,b", "c,d" }),
+    "a|b/c|d",
+    "a byte order mark is not part of the first cell"
+  )
+  H.eq(parsed({ bom .. [["a",b]] }), "a|b", "also in front of a quoted cell")
+  local records = require("markdown.tables.formats.csv").records
+  H.eq(records(bom .. "a,b", ",")[1][1], "a", "and for `table convert from=csv`")
   H.eq(parsed({ 'a,"x', "b,c" }), "a|x/b|c", "a quote that is never closed")
   H.eq(
     parsed({ '5" pipe,1', '6" pipe,2' }),

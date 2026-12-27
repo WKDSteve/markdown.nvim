@@ -547,6 +547,8 @@ end
 function M.from_csv(lines)
   -- a CRLF file read in text mode still has its CR
   lines = vim.tbl_map(function(l) return (l:gsub("\r$", "")) end, lines)
+  -- Excel writes a byte order mark in front of the file; it is not part of the first cell
+  if lines[1] then lines[1] = (lines[1]:gsub("^\239\187\191", "")) end
 
   local cells, cur_parts, in_quotes, at_start
   --- Reads one line on from where the state stands, so a cell over many lines is read once.

@@ -13,6 +13,7 @@ M.sep = ","
 ---@param sep string  # one character
 ---@return string[][] records
 function M.records(text, sep)
+  text = text:gsub("^\239\187\191", "") -- a byte order mark is not part of the first cell
   local records, row, field = {}, {}, {}
   local i, n, quoted, had_quote = 1, #text, false, false
   local function push_field()
