@@ -58,7 +58,11 @@ return function(H)
   platform.open(URL)
   eq(#ui_calls, 1, "and once more to vim.ui.open")
   eq(ui_calls[1], URL, "with the URL untouched")
-  eq(ui_opts and ui_opts.cmd and ui_opts.cmd[1], "rundll32.exe", "and not through cmd.exe")
+  eq(
+    ((ui_opts and ui_opts.cmd or { "" })[1]:match("[^/\\]*$")),
+    "rundll32.exe",
+    "and not through cmd.exe"
+  )
   platform.open(URL)
   eq(spawned[3].argv[1], "rundll32.exe", "then around to the first one again")
 

@@ -109,7 +109,7 @@ function M.log() return vim.deepcopy(log) end
 function M._spawn(argv, on_exit, env)
   local ok, err = pcall(
     vim.system,
-    argv,
+    require("markdown.util.start_argv")(argv),
     { detach = true, stdout = false, stderr = false, env = env },
     function(res)
       if on_exit then vim.schedule(function() on_exit(res.code) end) end
@@ -170,7 +170,9 @@ local ui_opener = {
     local opts
     if M.os() == "windows" then
       -- not its default there, `cmd.exe /c start`: that reads the target as command text
-      opts = { cmd = { "rundll32.exe", "url.dll,FileProtocolHandler" } }
+      opts = {
+        cmd = require("markdown.util.start_argv")({ "rundll32.exe", "url.dll,FileProtocolHandler" }),
+      }
       target = windows_target(target)
     else
       target = literal_target(target)

@@ -36,6 +36,7 @@ local share = require("markdown.util.share")
 local globbable = require("lib.nvim.fs.globbable")
 local collect = require("lib.nvim.fs.collect_recursive")
 local executable = require("lib.nvim.cross.executable")
+local start_argv = require("markdown.util.start_argv")
 local uv = vim.uv or vim.loop
 
 local M = {}
@@ -341,7 +342,8 @@ function M.find_references(target_path, opts)
   local files
   local complete = true
   if needle and rg_available() then
-    local rg_result, determined = rg_files(vim.system(rg_cmd(root, needle), { text = true }):wait())
+    local rg_result, determined =
+      rg_files(vim.system(start_argv(rg_cmd(root, needle)), { text = true }):wait())
     -- An errored rg run (root vanished, permission denied, killed, ...) is
     -- "we don't know", not "zero candidates" -- fall back to the exhaustive
     -- glob so a real answer, not a false negative, reaches the caller.
@@ -390,7 +392,7 @@ function M.find_references_async(target_path, opts, callback)
   end
 
   if needle and rg_available() then
-    vim.system(rg_cmd(root, needle), { text = true }, function(result)
+    vim.system(start_argv(rg_cmd(root, needle)), { text = true }, function(result)
       local files, determined = rg_files(result)
       -- the scan and the walk use vim.fn.*, which needs the main loop
       vim.schedule(function()
