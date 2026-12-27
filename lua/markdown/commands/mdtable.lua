@@ -566,6 +566,8 @@ function M.reflow_header(bufnr)
   end
   out[1] = table_fmt.format_row(cells, colplan.widths, "left", align.header)
   out[2] = table_fmt.gen_separator(colplan.widths, style, align.marks)
+  local indent = parsed.indent or ""
+  out[1], out[2] = indent .. out[1], indent .. out[2]
 
   api.nvim_buf_set_lines(bufnr, parsed.start_line - 1, parsed.start_line + 1, false, out)
   notify.info("Reflowed header")
