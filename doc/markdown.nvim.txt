@@ -1323,7 +1323,7 @@ is deleted.
   `render.enabled = true` turns it on for every markdown buffer; `render = true`
   in `setup()` is the short form of `render = { enabled = true }` (all other
   keys keep their defaults). No host plugin is needed (it replaces
-  render-markdown.nvim). Needs Neovim >= 0.10.
+  render-markdown.nvim). Needs Neovim >= 0.11.
   Config block `render` (per-construct switches and icons, see
   `config/DEFAULTS.lua`); highlight groups `MarkdownRender*`.
 
