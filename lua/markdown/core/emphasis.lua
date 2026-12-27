@@ -20,7 +20,16 @@ local M = {}
 ---@param s string
 ---@return string
 function M.strip_all(s)
-  s = (s:gsub("%*+", ""))
+  -- a run with a blank on both sides opens and closes nothing (`2 * 3`)
+  local stars = s
+  s = (
+    stars:gsub("()(%*+)()", function(a, run, b)
+      if a > 1 and stars:sub(a - 1, a - 1):match("%s") and stars:sub(b, b):match("%s") then
+        return run
+      end
+      return ""
+    end)
+  )
   s = (s:gsub("~~+", ""))
 
   local src = s
