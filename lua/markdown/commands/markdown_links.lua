@@ -166,6 +166,10 @@ function M.run(args)
   end
 
   local result = M.for_paths({ path }, opts)
+  if result == "" then
+    notify.warn("links: no files under " .. path .. ", the clipboard is left as it was")
+    return
+  end
   if clipboard.copy(result) then
     notify.info("Markdown links copied to clipboard")
   else
