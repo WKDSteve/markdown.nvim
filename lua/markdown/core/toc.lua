@@ -229,12 +229,13 @@ function M.update_markdown_toc(header_line, opts)
       local hashes, title = line:match("^(%s*#+)%s+(.*%S)")
       if hashes and title then
         local level = (#hashes:gsub("%s", "")) - 0
+        -- every heading takes its anchor, also one the TOC leaves out: GitHub numbers duplicates over all of them
+        local base = slug_mod.slugify(title, slug_opts)
+        if base == "" then base = "section-" .. tostring(i) end
+        local count = seen_count[base] or 0
+        local anchor = count == 0 and base or (base .. "-" .. tostring(count))
+        seen_count[base] = count + 1
         if level >= min_level and level <= max_level then
-          local base = slug_mod.slugify(title, slug_opts)
-          if base == "" then base = "section-" .. tostring(i) end
-          local count = seen_count[base] or 0
-          local anchor = count == 0 and base or (base .. "-" .. tostring(count))
-          seen_count[base] = count + 1
           local indent = string.rep("  ", math.max(0, level - 1))
           table.insert(toc_lines, indent .. string.format("%s [%s](#%s)", marker, title, anchor))
         end
