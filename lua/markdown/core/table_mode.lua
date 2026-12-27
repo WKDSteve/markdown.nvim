@@ -402,11 +402,14 @@ local function cell_starts(line)
     local s = line:find("|", pos, true)
     if not s then break end
     pos = s + 1
-    local t = s -- 0-indexed position of the `|` is s-1; content begins at s
-    while t < #line and line:sub(t + 1, t + 1) == " " do
-      t = t + 1
+    -- `\|` is text of a cell (an odd number of backslashes in front of the pipe)
+    if #line:sub(1, s - 1):match("\\*$") % 2 == 0 then
+      local t = s -- 0-indexed position of the `|` is s-1; content begins at s
+      while t < #line and line:sub(t + 1, t + 1) == " " do
+        t = t + 1
+      end
+      if t < #line then starts[#starts + 1] = t end -- t is 0-indexed content col
     end
-    if t < #line then starts[#starts + 1] = t end -- t is 0-indexed content col
   end
   return starts
 end
