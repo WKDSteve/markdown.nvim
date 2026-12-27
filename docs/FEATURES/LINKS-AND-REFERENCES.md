@@ -147,6 +147,11 @@ re-read against the remembered line before anything is removed. Without
 ui.nvim there is no dialog, and without a dialog the key degrades to `dd`
 rather than deleting a file unasked.
 
+A dialog that comes late (the search took a moment, or by then you are in
+another window, buffer, line or text) takes no answer for half a second and
+does not close another dialog, so that keys typed for the editor do not answer
+it.
+
 What is at the path is noted when `DD` is pressed. When it was replaced,
 written to or removed by the time of the answer, or when that cannot be told
 (a lib.nvim too old to compare), nothing is deleted, the line stays, and the

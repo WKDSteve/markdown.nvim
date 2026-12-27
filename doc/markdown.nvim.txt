@@ -1002,6 +1002,11 @@ The buffer is re-read against the remembered line both after the reference
 scan and after the dialog is answered; if it moved in the meantime, nothing
 is deleted.
 
+A dialog that comes late (the search took a moment, or by then you are in
+another window, buffer, line or text) takes no answer for half a second and
+does not close another dialog, so that keys typed for the editor do not
+answer it.
+
 ==============================================================================
 7. COMMANDS                                      *markdown.nvim-commands*
 
