@@ -527,7 +527,11 @@ function M.to_csv(rows)
   for _, row in ipairs(rows) do
     local parts = {}
     for _, c in ipairs(row) do
-      local v = table_fmt.trim(c)
+      -- `\|` is how a cell writes a pipe; the data is the pipe alone (as `table convert to=csv` has it)
+      local v = table_fmt.trim(c):gsub("(\\*)|", function(bs)
+        if #bs % 2 == 1 then return bs:sub(1, -2) .. "|" end
+        return bs .. "|"
+      end)
       if v:find('[",\n]') then v = '"' .. v:gsub('"', '""') .. '"' end
       parts[#parts + 1] = v
     end
