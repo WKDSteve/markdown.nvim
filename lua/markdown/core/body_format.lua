@@ -76,7 +76,8 @@ end
 ---@return boolean changed
 local function strip_markers(line, fn)
   if is_thematic_break((line:gsub("^[%s>]*", ""))) then return line, false end
-  local prefix = line:match("^[%s>]*[*+]%s+") or ""
+  -- an empty item is the marker alone
+  local prefix = line:match("^[%s>]*[*+]%s+") or line:match("^[%s>]*[*+]$") or ""
   local rest, changed = apply_plain(line:sub(#prefix + 1), fn)
   return prefix .. rest, changed
 end

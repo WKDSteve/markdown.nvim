@@ -9,6 +9,18 @@
 
 local M = {}
 
+--- Whether the character at `pos` is written behind an escaping backslash (an odd number of them).
+---@param s string
+---@param pos integer
+---@return boolean
+local function escaped(s, pos)
+  local n = 0
+  while pos - 1 - n >= 1 and s:sub(pos - 1 - n, pos - 1 - n) == "\\" do
+    n = n + 1
+  end
+  return n % 2 == 1
+end
+
 --- Drop ALL emphasis/strikethrough markers: `*` runs and `~~` runs
 --- unconditionally, `_` runs only on a word boundary (`foo_bar` survives,
 --- `_bar_` does not). Used by `heading_format` and by
@@ -24,6 +36,7 @@ function M.strip_all(s)
   local stars = s
   s = (
     stars:gsub("()(%*+)()", function(a, run, b)
+      if escaped(stars, a) then return "*" end
       if a > 1 and stars:sub(a - 1, a - 1):match("%s") and stars:sub(b, b):match("%s") then
         return run
       end
@@ -35,6 +48,7 @@ function M.strip_all(s)
   local src = s
   s = (
     src:gsub("()(_+)()", function(a, run, b)
+      if escaped(src, a) then return run end
       local before = a > 1 and src:sub(a - 1, a - 1) or ""
       local after = src:sub(b, b)
       local opens = (before == "" or before:match("[%s%p]"))

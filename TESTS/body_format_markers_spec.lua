@@ -20,4 +20,11 @@ return function(H)
     "strip-emphasis"
   )
   H.eq(format("strip-bold", { "* **x**", "", "****" }), "* x\n\n****", "strip-bold")
+
+  H.eq(
+    format("strip-emphasis", { [[a \* b]], [[\_x\_ and \*not\*]], [[c \\*d*]] }),
+    table.concat({ [[a \* b]], [[\_x\_ and \*not\*]], [[c \\d]] }, "\n"),
+    "an escaped marker is text; behind an escaped backslash it is a marker"
+  )
+  H.eq(format("strip-emphasis", { "*", "  +", "> *" }), "*\n  +\n> *", "an empty list item")
 end
