@@ -682,7 +682,11 @@ return function(H)
       eq(captured.detach, true, "platform.open: launches detached")
       if platform.os() == "windows" then
         eq(#captured.argv, 3, "platform.open (windows): argv has exactly 3 elements")
-        eq(captured.argv[1], "rundll32.exe", "platform.open (windows): argv[1] is rundll32.exe")
+        eq(
+          (captured.argv[1]:match("[^/\\]*$")),
+          "rundll32.exe",
+          "platform.open (windows): argv[1] is rundll32.exe"
+        )
         eq(
           captured.argv[3],
           (target:gsub("/", "\\")),
