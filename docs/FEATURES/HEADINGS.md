@@ -106,6 +106,10 @@ Custom `foldexpr` for ATX and Setext headings.
 
 Insert or refresh a TOC with GFM-like anchors and duplicate-title handling.
 
+Anchors keep umlauts and the other letters beyond ASCII and are numbered like on GitHub (`-1`, `-2`, past a title
+that is called like a numbered one). A link written by hand in the older ASCII-only form (`#ber-uns` for `Über uns`)
+is not rewritten: `:Markdown refs check` and the save-time sync report it as orphaned.
+
 - **Module:** `core/toc.lua`
 - **Keymap:** `{count}<leader>toc` (count = max heading level) — id `toc`
   (see [keymaps.md](../keymaps.md#toc))

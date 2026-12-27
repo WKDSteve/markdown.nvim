@@ -44,8 +44,8 @@ end
 
 local function slugify(s)
   if not s then return "" end
-  local t = s:lower()
-  t = t:gsub("%s*{#.-}$", "")
+  -- (`string.lower` is not for UTF-8; `slug.gfm` lowercases)
+  local t = s:gsub("%s*{#.-}$", "")
   t = t:gsub("<.->", "")
   -- the same rule as the TOC: it keeps umlauts and the other letters beyond ASCII
   return require("markdown.core.slug").gfm(t)
@@ -70,6 +70,11 @@ local function find_fragment_line(fragment)
   local bufnr = api.nvim_get_current_buf()
   local total = api.nvim_buf_line_count(bufnr)
   local fenced = require("markdown.util.fence").tracker()
+  -- the numbered anchor of a duplicate title (`#note-1`) names one heading, not the first of them
+  local anchored = require("markdown.core.slug").heading_anchors(bufnr, { style = "gfm" }).list
+  for _, heading in ipairs(anchored) do
+    if heading.anchor == frag then return heading.row, true end
+  end
 
   for i = 1, total do
     local line = api.nvim_buf_get_lines(bufnr, i - 1, i, false)[1] or ""

@@ -13,12 +13,8 @@
 
 local M = {}
 
---- Convert a heading title to a slug, per `opts.style`/`opts.separator`.
----   style = "gfm" (default)  — lowercase, GitHub's dedup-suffix source slug.
----   style = "keep-case"      — same shape, but the original case is preserved.
----   separator (default "-") — replaces the dash joiner in the final slug.
---- What of one non-ASCII character stays in a slug: letters and digits of any language (and emoji), as on GitHub;
---- punctuation, symbols and blanks go.
+--- What of one non-ASCII character stays in a slug: letters and digits of any language, as on GitHub; punctuation,
+--- symbols (emoji too) and blanks go.
 ---@param char string  one UTF-8 character
 ---@return string
 local function keep_wide(char)
@@ -46,6 +42,10 @@ function M.link_text(title)
   return vim.trim(title)
 end
 
+--- Convert a heading title to a slug, per `opts.style`/`opts.separator`.
+---   style = "gfm" (default)  — lowercase, GitHub's dedup-suffix source slug.
+---   style = "keep-case"      — same shape, but the original case is preserved.
+---   separator (default "-") — replaces the dash joiner in the final slug.
 ---@param title string
 ---@param opts? { style?: "gfm"|"keep-case", separator?: string }
 ---@return string
@@ -71,6 +71,21 @@ end
 ---@param title string
 ---@return string
 function M.gfm(title) return M.slugify(title, { style = "gfm", separator = "-" }) end
+
+--- The anchor of the next heading with `base`, numbered as GitHub does it: `-1`, `-2`, …, and past a heading
+--- that is called like a numbered one already (`Title`, `Title`, `Title-1` -> `title`, `title-1`, `title-1-1`).
+---@param seen table<string, integer> anchors given out so far (kept by the caller, one per document)
+---@param base string
+---@return string
+function M.unique(seen, base)
+  local anchor = base
+  while seen[anchor] do
+    seen[base] = seen[base] + 1
+    anchor = base .. "-" .. tostring(seen[base])
+  end
+  seen[anchor] = 0
+  return anchor
+end
 
 --- `config.toc.anchor_style` / `anchor_separator`, read lazily so a module
 --- required before `markdown.config` exists still gets sane (gfm) defaults.
@@ -142,9 +157,7 @@ function M.heading_anchors(bufnr, opts)
         local level = #(hashes:gsub("%s", ""))
         local base = M.slugify(title, opts)
         if base == "" then base = "section-" .. tostring(i) end
-        local count = seen[base] or 0
-        local anchor = count == 0 and base or (base .. "-" .. tostring(count))
-        seen[base] = count + 1
+        local anchor = M.unique(seen, base)
 
         list[#list + 1] = { row = i, level = level, title = title, anchor = anchor }
         set[anchor] = true

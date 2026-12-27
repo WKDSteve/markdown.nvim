@@ -21,4 +21,11 @@ return function(H)
   )
   -- under a list item `---` is a separator, as before
   eq(run({ "## A", "", "- x", "---", "## B" }), "## A\n\n- x\n\n---\n\n## B", "a rule under a list")
+  -- a lazy line under a list item and a line under another rule are no setext heading
+  eq(
+    run({ "## A", "", "- x", "more", "---", "## B" }),
+    "## A\n\n- x\nmore\n\n---\n\n## B",
+    "a rule after a lazy list line"
+  )
+  eq(run({ "## A", "", "***", "---", "## B" }), "## A\n\n***\n\n---\n\n## B", "a rule after a rule")
 end

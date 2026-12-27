@@ -14,6 +14,17 @@ local M = {}
 ---@return boolean
 local function is_h2_or_more(line) return line:match("^##+%s") ~= nil end
 
+---A thematic break: three or more `-`, `*` or `_`, blanks between them.
+---@internal
+---@param line string
+---@return boolean
+local function is_rule(line)
+  local marks = line:gsub("%s", "")
+  return marks:match("^%-%-%-+$") ~= nil
+    or marks:match("^%*%*%*+$") ~= nil
+    or marks:match("^___+$") ~= nil
+end
+
 ---Whether `lines[i]` is the underline of a setext heading (`---` directly under a paragraph), not a rule: without
 ---the text above it the heading is gone.
 ---@internal
@@ -23,13 +34,24 @@ local function is_h2_or_more(line) return line:match("^##+%s") ~= nil end
 local function is_underline(lines, i)
   if lines[i] ~= "---" then return false end
   local above = vim.trim(lines[i - 1] or "")
-  return above ~= ""
-    and above ~= "---"
-    and not above:match("^[#>|<]")
-    and not above:match("^[-*+]%s")
-    and not above:match("^%d+[.)]%s")
-    and not above:match("^```")
-    and not above:match("^~~~")
+  if
+    above == ""
+    or is_rule(above)
+    or above:match("^[#<]")
+    or above:match("^```")
+    or above:match("^~~~")
+  then
+    return false
+  end
+  -- the first line of the paragraph says what it is: under a list item or a quote (lazy lines too) `---` is a rule
+  local first = i - 1
+  while first > 1 do
+    local prev = vim.trim(lines[first - 1])
+    if prev == "" or is_rule(prev) or prev:match("^#") then break end
+    first = first - 1
+  end
+  local head = vim.trim(lines[first])
+  return not (head:match("^[>|]") or head:match("^[-*+]%s") or head:match("^%d+[.)]%s"))
 end
 
 ---@internal

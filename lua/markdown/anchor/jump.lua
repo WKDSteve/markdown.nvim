@@ -75,9 +75,7 @@ local function jump_to_anchor(anchor)
       if hashes and title then
         local base = slug.gfm(title)
         if base == "" then base = "section-" .. i end
-        local count = seen_count[base] or 0
-        local current_anchor = count == 0 and base or (base .. "-" .. tostring(count))
-        seen_count[base] = count + 1
+        local current_anchor = slug.unique(seen_count, base)
 
         if current_anchor == anchor then
           api.nvim_win_set_cursor(0, { i, 0 })

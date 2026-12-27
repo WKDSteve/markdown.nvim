@@ -225,17 +225,17 @@ function M.update_markdown_toc(header_line, opts)
 
     local in_toc_block = existing_start and i >= existing_start and i <= existing_end
 
-    if not fenced(line) and not in_toc_block and not excluded(i) then
-      local hashes, title = line:match("^(%s*#+)%s+(.*%S)")
+    -- a heading in a quote or list item takes its anchor too, but is not listed
+    local inner = slug_mod.strip_containers(line)
+    if not fenced(inner) and not in_toc_block and not excluded(i) then
+      local hashes, title = inner:match("^(%s*#+)%s+(.*%S)")
       if hashes and title then
         local level = (#hashes:gsub("%s", "")) - 0
         -- every heading takes its anchor, also one the TOC leaves out: GitHub numbers duplicates over all of them
         local base = slug_mod.slugify(title, slug_opts)
         if base == "" then base = "section-" .. tostring(i) end
-        local count = seen_count[base] or 0
-        local anchor = count == 0 and base or (base .. "-" .. tostring(count))
-        seen_count[base] = count + 1
-        if level >= min_level and level <= max_level then
+        local anchor = slug_mod.unique(seen_count, base)
+        if inner == line and level >= min_level and level <= max_level then
           local indent = string.rep("  ", math.max(0, level - 1))
           -- a link inside the entry's own link would break both
           local label = slug_mod.link_text(title)
