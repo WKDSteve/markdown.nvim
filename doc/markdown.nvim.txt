@@ -663,6 +663,14 @@ Options: ~
                               code and more); implies `url.hover`.
                               Default FALSE -- see below.
     url.timeout_ms (integer)  Per-fetch timeout. Default 2000.
+    placeholder_grace_ms
+                   (integer)  How long a slow preview may take before a
+                              "rendering…" placeholder shows. Default 250.
+    office.convert (boolean)  Convert office documents to PDF (pdfport.nvim,
+                              LibreOffice) and draw the first page. Default
+                              false: they hover as a badge.
+    office.timeout_ms
+                   (integer)  Limit for that conversion. Default 60000.
 
 The `hover` table is handed to hover.nvim as it is (the defaults above sit
 underneath), so every hover.nvim option works here too: `mode` ("auto",
@@ -759,6 +767,9 @@ available when fence stops are on.
   <C-Left>    v / x  Decrease heading level on visual selection
   <S-Right>   n      Increase all headings in buffer
   <S-Left>    n      Decrease all headings in buffer
+  <leader><C-Right>  n / v  Increase heading level, then format its text
+  <leader><C-Left>   n / v  Decrease heading level, then format its text
+                            (see |:Markdown-headings|)
 
 Notes:
   * A `{count}` prefix shifts by that many levels (e.g. `2<C-Right>` adds
@@ -1505,7 +1516,17 @@ autocmd):
                                                     *:TableViewToggle*
 :TableViewToggle
 
-  Toggle the floating table preview for the table at the cursor.
+  Toggle the floating table preview for the table at the cursor, in the
+  `tableview.style` default. Takes a scope (see |:Markdown-table|).
+
+                               *:TableViewMarkdown* *:TableViewBox*
+:TableViewMarkdown
+:TableViewBox
+
+  Like |:TableViewToggle|, always in the aligned-Markdown or box-drawing
+  style. Every other `:Markdown table {sub}` has a buffer-local twin as well,
+  with the same arguments and range: `:TableViewList`, `:TableViewFormat`,
+  `:TableViewConvert`, and so on (see |:Markdown-table|).
 
                                                     *:TableViewSelect*
 :TableViewSelect
