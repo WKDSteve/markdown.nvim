@@ -7,18 +7,6 @@ local api = vim.api
 local slug = require("markdown.core.slug")
 
 ---@internal
----@param title string
----@return string
-local function slugify_gfm(title)
-  local s = title:lower()
-  s = s:gsub("%s+", "-")
-  s = s:gsub("[^%w%-%_]", "")
-  s = s:gsub("%-+", "-")
-  s = s:gsub("^[-_]+", ""):gsub("[-_]+$", "")
-  return s
-end
-
----@internal
 ---@param line string?
 ---@return string? anchor
 local function extract_anchor(line)
@@ -85,7 +73,7 @@ local function jump_to_anchor(anchor)
     if not fenced(line) and not excluded(i) then
       local hashes, title = line:match("^(%s*#+)%s+(.*%S)")
       if hashes and title then
-        local base = slugify_gfm(title)
+        local base = slug.gfm(title)
         if base == "" then base = "section-" .. i end
         local count = seen_count[base] or 0
         local current_anchor = count == 0 and base or (base .. "-" .. tostring(count))

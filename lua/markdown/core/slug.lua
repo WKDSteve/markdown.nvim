@@ -17,6 +17,15 @@ local M = {}
 ---   style = "gfm" (default)  — lowercase, GitHub's dedup-suffix source slug.
 ---   style = "keep-case"      — same shape, but the original case is preserved.
 ---   separator (default "-") — replaces the dash joiner in the final slug.
+--- What of one non-ASCII character stays in a slug: letters and digits of any language (and emoji), as on GitHub;
+--- punctuation, symbols and blanks go.
+---@param char string  one UTF-8 character
+---@return string
+local function keep_wide(char)
+  local class = vim.fn.charclass(char)
+  return (class == 2 or class > 3) and char or ""
+end
+
 ---@param title string
 ---@param opts? { style?: "gfm"|"keep-case", separator?: string }
 ---@return string
@@ -24,9 +33,11 @@ function M.slugify(title, opts)
   opts = opts or {}
   local sep = opts.separator or "-"
 
-  local s = opts.style == "keep-case" and title or title:lower()
+  -- `string.lower` knows ASCII only
+  local s = opts.style == "keep-case" and title or vim.fn.tolower(title)
   s = s:gsub("%s+", "-")
-  s = s:gsub("[^%w%-%_]", "")
+  s = s:gsub("[\194-\244][\128-\191]+", keep_wide)
+  s = s:gsub("[^%w%-%_\128-\255]", "")
   s = s:gsub("%-+", "-")
   s = s:gsub("^[-_]+", ""):gsub("[-_]+$", "")
   if sep ~= "-" then s = s:gsub("%-", sep) end

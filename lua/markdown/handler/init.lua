@@ -47,11 +47,8 @@ local function slugify(s)
   local t = s:lower()
   t = t:gsub("%s*{#.-}$", "")
   t = t:gsub("<.->", "")
-  t = t:gsub("[^%w%s-]", "")
-  t = t:gsub("%s+", "-")
-  t = t:gsub("-+", "-")
-  t = t:gsub("^%-", ""):gsub("%-$", "")
-  return t
+  -- the same rule as the TOC: it keeps umlauts and the other letters beyond ASCII
+  return require("markdown.core.slug").gfm(t)
 end
 
 local function escape_lua_pattern(s) return (s:gsub("([^%w])", "%%%1")) end
