@@ -245,7 +245,7 @@ local function create_mdtable_commands(bufnr)
     routes = {
       {
         path = {},
-        args = { { name = "path", type = "PATH", optional = true } },
+        args = { { name = "path", type = "PATH", optional = true, greedy = true } },
         run = function(ctx) mdtable.to_csv(bufnr, ctx.args.path, { force = ctx.bang }) end,
       },
     },
@@ -257,7 +257,7 @@ local function create_mdtable_commands(bufnr)
     routes = {
       {
         path = {},
-        args = { { name = "path", type = "PATH", optional = true } },
+        args = { { name = "path", type = "PATH", optional = true, greedy = true } },
         run = function(ctx) mdtable.from_csv(bufnr, ctx.args.path) end,
       },
     },
