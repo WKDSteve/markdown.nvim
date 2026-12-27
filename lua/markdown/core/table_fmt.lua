@@ -112,6 +112,8 @@ local function with_marks(tables, lines)
     local idx = lib_table.separator_index(lines, t.start_line, t.end_line)
     local line = idx and lines[idx] or ""
     t.marks = M.separator_marks(line)
+    -- a table in a list item is indented; written back without that it leaves the list
+    t.indent = lines[t.start_line]:match("^%s*")
     if line:find("%s:%-") or line:find("%-:%s*|%s") then t.separator_style = "spaced" end
   end
   return tables
@@ -345,6 +347,9 @@ local function render(parsed, opts)
   }
   for i = 2, #parsed.rows do
     out[#out + 1] = lib_table.format_row(parsed.rows[i], widths, "left", align.entry)
+  end
+  for i, l in ipairs(out) do
+    out[i] = (parsed.indent or "") .. l
   end
   return out, warnings
 end

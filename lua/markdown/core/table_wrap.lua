@@ -350,6 +350,10 @@ function M.render(parsed, opts)
     emit(ri, align.entry)
   end
 
+  for i, l in ipairs(out) do
+    out[i] = (parsed.indent or "") .. l
+  end
+
   colplan.widths = effective
   return out, layout, colplan
 end
