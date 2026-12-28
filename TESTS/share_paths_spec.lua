@@ -79,6 +79,8 @@ return function(H)
     end)
     put(vim.fn, "fnamemodify", function(p, mods)
       if mods:find(":p", 1, true) then looked(p) end
+      -- `vim.fs.basename` asks here on Neovim 0.13
+      if mods == ":t" then return (p:match("[^/\\]*$")) end
       return mods:find(":h", 1, true) and p:match("^(.*)[/\\]") or p
     end)
     put(vim.api, "nvim_buf_get_name", function() return case.dir .. "/index.md" end)
