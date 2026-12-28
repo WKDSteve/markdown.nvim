@@ -49,7 +49,12 @@ return function(H)
   api.nvim_exec_autocmds("TextChanged", { buffer = buf })
   ok(active_timers() > base, "an edit arms a debounce timer (the count sees a running timer)")
 
-  local idle = vim.wait(2000, function() return active_timers() <= base end, 20)
+  -- counted between the waits: a condition of `vim.wait` sees the timers of the wait itself on Neovim 0.13
+  local idle, deadline = false, vim.uv.hrtime() + 2e9
+  while not idle and vim.uv.hrtime() < deadline do
+    vim.wait(20, function() return false end)
+    idle = active_timers() <= base
+  end
   ok(idle, "the debounce timers end after they fired: no timer of the renderer is left running")
 
   render.disable(buf)
