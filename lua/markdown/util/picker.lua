@@ -15,6 +15,7 @@ local M = {}
 ---@generic T
 ---@param items T[]
 ---@param opts Mkdn.PickerOpts
+---@param format fun(item: T): string
 ---@param on_choose fun(item: T)
 ---@param on_cancel fun()
 local function select_builtin(items, opts, format, on_choose, on_cancel)
