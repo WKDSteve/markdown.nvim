@@ -9,7 +9,8 @@ return function(H)
   local real_os, real_default = platform.os, package.loaded["lib.nvim.cross.open_default"]
   local got
   -- Neovim 0.13 has `vim.uri` and reports a call of `vim.uri_from_fname` as deprecated.
-  local real_from_fname, real_uri = vim.uri_from_fname, rawget(vim, "uri")
+  -- It loads the module on the first access, so `rawget` would miss it.
+  local real_from_fname, real_uri = vim.uri_from_fname, vim.uri
   local old_calls = 0
   ---@diagnostic disable-next-line: duplicate-set-field
   vim.system = function(argv)
