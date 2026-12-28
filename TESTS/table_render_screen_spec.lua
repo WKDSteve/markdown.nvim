@@ -378,6 +378,22 @@ return function(H)
   c.settle(500)
   eq(tops(), 2, "after deleting a row and undoing it, still one grid per table")
 
+  -- ───────────── the whole text replaced (a formatter): the grid of the old text goes ─────────────
+  load(c, DOC)
+  c.lua(
+    [[vim.api.nvim_buf_set_lines(0, 0, -1, false, { "x", "| a |", "|---|", "| 1 |", "", "| c |", "|---|", "| 3 |", "", "end" })]]
+  )
+  c.cmd("doautocmd TextChanged")
+  c.cmd("sleep 250m")
+  c.settle(1000)
+  -- Neovim 0.13 draws a mark below the last line, before it was there and not seen
+  local below = c.lua([[
+    local ns = vim.api.nvim_get_namespaces().markdown_table_render
+    return #vim.api.nvim_buf_get_extmarks(0, ns, { vim.api.nvim_buf_line_count(0), 0 }, -1, {})
+  ]])
+  eq(below, 0, "a text replaced as a whole leaves no mark of the old grid below the last line")
+  eq(tops(), 2, "and the screen shows the new grids alone")
+
   -- ───────────── layout options on the screen ─────────────
   load(c, DOC, [[require("markdown.config").setup({ table = { render = { border = "ascii" } } })]])
   sc = screen(c)

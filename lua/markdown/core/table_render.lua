@@ -906,6 +906,8 @@ function M.render(bufnr, force)
   for _, t in ipairs(st.tables) do
     local at = line_of(bufnr, t.drawn.probe)
     local last = at and at + #t.model.rows - 1
+    -- a text that was replaced as a whole leaves the marks of its tables below the last line
+    if last and last > nlines then at = nil end
     if at and not whole and (last < from or at > to) then
       t.first, t.last = at, last
       local raw, rawkey = raw_rows(at, #t.model.rows, nlines, st.cursor, o)
