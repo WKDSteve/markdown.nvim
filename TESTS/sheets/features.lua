@@ -76,6 +76,7 @@ return {
     title = "One key acts on what is under the cursor: anchors jump, links open",
     docs = E,
   },
+  -- No feature sheet: images.nvim takes the picture from the clipboard; TESTS/session_features_spec.lua has the menu row.
   {
     id = "markdown.image-paste",
     title = "Paste a clipboard image or a screenshot as a file and a link",
@@ -194,12 +195,14 @@ return {
     docs = U,
   },
   -- Integrations
+  -- No feature sheet: mdview.nvim shows it in a browser; TESTS/mdview_names_spec.lua checks what it is asked for.
   {
     id = "markdown.preview",
     title = "A browser preview of the buffer through mdview.nvim",
     perf = "skip:no process of its own: delegates to mdview.nvim, which starts its server and the browser",
     docs = I,
   },
+  -- No feature sheet: pdfport.nvim renders and exports; TESTS/handler_pdf_spec.lua and TESTS/export_spec.lua run headless.
   {
     id = "markdown.pdf",
     title = "Follow a .pdf link or export the buffer through pdfport.nvim",
