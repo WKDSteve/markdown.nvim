@@ -188,6 +188,9 @@ Create `<name>_spec.lua` returning `function(H) … end` (use `H.eq` / `H.ok` /
 * `TESTS/sheets/picker-telescope.sheet.lua` and `TESTS/sheets/picker-fzf.sheet.lua`: `:Markdown list` and
   `:Markdown links show` in the real telescope and fzf-lua lists, opened through lib.nvim.pick (a choice, a
   dismissal, `<CR>` before the telescope list is there); `picker_spec.lua` checks the same call through a stand-in.
+* `TESTS/sheets/edit-*`, `links-*` and `view-highlights`: the keys and commands on a buffer, one sheet for each
+  functionality of `features.lua`. They start with `TESTS/support/sheet_buffer.lua` (real setup, a folder of its own,
+  a clipboard that is a table).
 * `TESTS/sheets/table-two-windows.sheet.lua`: one buffer in two windows of different width.
 * `TESTS/sheets/table-truncate-motion.sheet.lua`: cursor motion over cut cells and back after insert mode.
 
