@@ -103,7 +103,8 @@ and propagated to every inline link and the TOC.
 
 Jump to a `#heading` anchor (GFM slug, duplicate-title handling); the slug
 algorithm itself is shared by TOC, refs, and link diagnostics so anchors
-stay consistent everywhere.
+stay consistent everywhere. On a line with several links the one under the
+cursor counts. `<C-o>` leads back.
 
 - **Modules:** `anchor/jump.lua`, `anchor/is_anchor_line.lua`,
   `anchor/is_html_anchor_line.lua`, `anchor/is_html_extern_anchor_line.lua`,

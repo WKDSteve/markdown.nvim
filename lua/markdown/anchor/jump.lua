@@ -78,6 +78,7 @@ local function jump_to_anchor(anchor)
         local current_anchor = slug.unique(seen_count, base)
 
         if current_anchor == anchor then
+          vim.cmd("normal! m'") -- <C-o> leads back
           api.nvim_win_set_cursor(0, { i, 0 })
           vim.cmd("normal! zz")
           return true
@@ -97,7 +98,9 @@ function M.jump()
     return
   end
 
-  local anchor = extract_anchor(line)
+  -- the link under the cursor, else the first anchor of the line
+  local under = require("markdown.core.link_scan").at(line, api.nvim_win_get_cursor(0)[2])
+  local anchor = under and under.target:match("^#(.+)$") or extract_anchor(line)
   if not anchor then
     notify.info("No anchor found under cursor")
     return

@@ -137,6 +137,17 @@ function M.from_line(line, lnum)
   return out
 end
 
+---The link of `line` that byte column `col` is on.
+---@param line string
+---@param col integer 0-based, as `nvim_win_get_cursor` gives it.
+---@return Mkdn.Link|nil
+function M.at(line, col)
+  for _, link in ipairs(M.from_line(line, 0)) do
+    if col >= link.col and col <= link.col_end then return link end
+  end
+  return nil
+end
+
 --- Extract links from a list of lines, skipping fenced code blocks.
 ---@param lines string[]
 ---@return Mkdn.Link[]

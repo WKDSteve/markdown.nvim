@@ -147,6 +147,7 @@ end
 local function goto_fragment(fragment)
   local line, center = find_fragment_line(fragment)
   if not line then return false end
+  vim.cmd("normal! m'") -- <C-o> leads back
   api.nvim_win_set_cursor(0, { line, 0 })
   if center then vim.cmd("normal! zz") end
   return true
@@ -200,7 +201,11 @@ function M.open_target(target, yes)
 
   if target:match("^https?://") then return url.open_target(target) end
 
-  if target:match("^#") then return goto_fragment(target) end
+  if target:match("^#") then
+    if goto_fragment(target) then return true end
+    notify.info("No heading found for anchor: " .. target:sub(2))
+    return false
+  end
 
   if ask_program.is_address(target) then return M.target_opener()(target) end
 
@@ -318,14 +323,20 @@ function M.handle_cursor_action(opts)
     end
   end
 
-  if line and line:match("%(#[^)]+%)") then
+  -- With several links on the line the one under the cursor counts: the anchor branches must not
+  -- take a line for its `#link` while the cursor is on a web or file link beside it.
+  local scan = require("markdown.core.link_scan")
+  local under = scan.at(line, api.nvim_win_get_cursor(0)[2])
+  local elsewhere = under ~= nil and not under.target:match("^#")
+
+  if not elsewhere and line:match("%(#[^)]+%)") then
     if is_inside_toc_block() or line:match("^%s*%-+%s*%[") then
       anchor.jump()
       return
     end
   end
 
-  if is_html_anchor_line(line) then
+  if not elsewhere and is_html_anchor_line(line) then
     anchor.jump()
     return
   end
@@ -349,7 +360,6 @@ function M.handle_cursor_action(opts)
   --   * cursor on a link  -> use that one
   --   * exactly one link  -> use it even if the cursor is elsewhere
   --   * multiple links    -> let the user choose via the picker
-  local scan = require("markdown.core.link_scan")
   local row = api.nvim_win_get_cursor(0)[1]
   local links = scan.from_line(line, row)
 
