@@ -118,7 +118,12 @@ return function(H)
 
     if not run_ok then error(run_err, 0) end
     eq(system_opened, nil, "drive-letter .md link opens via :edit, not the system app")
-    eq(vim.api.nvim_buf_get_name(0), target, "current buffer is the linked file")
+    -- one spelling: Neovim 0.13 names a buffer with "/" on Windows, `target` is written with the other one
+    eq(
+      vim.fs.normalize(vim.api.nvim_buf_get_name(0)),
+      vim.fs.normalize(target),
+      "current buffer is the linked file"
+    )
   end
 
   -- A line with a plain parenthesis that names a file (`(TCShell.exe ...)`)
