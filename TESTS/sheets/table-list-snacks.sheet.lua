@@ -34,6 +34,11 @@ return {
         "text", "", "| X | Y |", "| - | - |", "| 1 | 2 |", "", "tail",
       }, root .. "/doc.md")
       vim.cmd.cd(vim.fn.fnameescape(root))
+      -- 0.13 draws the title of a float over the background of that float, before it was the one of the editor: the
+      -- group says which one, so that one snapshot holds for both
+      local title = vim.api.nvim_get_hl(0, { name = "Title", link = false })
+      title.bg = vim.api.nvim_get_hl(0, { name = "NormalFloat", link = false }).bg
+      vim.api.nvim_set_hl(0, "FloatTitle", title)
       require("markdown").setup({})
       require("snacks").setup({ picker = { enabled = true } })
       require("pickers").setup({ engine = "snacks" })
