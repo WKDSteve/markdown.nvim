@@ -341,7 +341,7 @@ in whatever surface already owns that job, not a new one built for this:
 | Image | A full-screen window via [images.nvim](https://github.com/WKDSteve/images.nvim)'s `images.zen.open` |
 | PDF | The same system-vs-pdfport prompt the cursor-action handler uses |
 | Other file / directory | The system default application |
-| URL | The system default browser |
+| URL | The system default browser; a scheme other than `http`, `https` and `mailto` is asked about first |
 | Missing target | Nothing to open — reports why |
 
 ```lua
@@ -360,6 +360,12 @@ computer, then when the system would run the file instead of showing it. Both
 questions start on "No". With a lib.nvim that cannot ask, no `file:`
 address is opened, and a message says so. An address of a document on this
 computer opens at once.
+
+`http`, `https` and `mailto` addresses open at once. For any other scheme
+(`url:`, `ms-settings:`, `vscode:`, `ssh:`, `data:`, ...) the system starts
+whatever program it has for it, so you are asked first: the question shows the
+address and starts on "No". An address with a control character in it is not
+opened, and without a user interface to ask in nothing is.
 
 ## Behavior notes
 

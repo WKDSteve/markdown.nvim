@@ -408,6 +408,16 @@ end
 ---@return string|nil path  Resolved path, original URL, or nil for empty input.
 function M.resolve(target, yes) return resolve_impl(target, nil, yes) end
 
+--- `uv.fs_stat` for what `M.resolve` returned; nil for an address (`scheme://...`), which is never a file. Windows takes
+--- `..` out of a name by its text alone and finds `notes.md` under `foo://x/../../notes.md`, while whoever opens that
+--- text acts on the scheme.
+---@param p string
+---@return uv.fs_stat.result|nil
+function M.stat(p)
+  if require("markdown.util.ask_program").has_scheme(p) then return nil end
+  return uv.fs_stat(p)
+end
+
 --- The path a `file:` address names. A `#` starts a fragment, unless there is a file with it in its name. Looks at the
 --- disk: the user was asked about the computer before.
 ---@param address string

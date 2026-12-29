@@ -19,9 +19,6 @@ M.config = {
 }
 
 local api = vim.api
--- DEP-01: matches the fallback pattern every other module in this repo
--- already uses, rather than the bare vim.loop this one had.
-local uv = vim.uv or vim.loop
 
 local function trim(s)
   if not s then return nil end
@@ -197,7 +194,7 @@ function open_target(target, yes)
   end
 
   if not is_url(resolved) then
-    local stat = uv.fs_stat(resolved)
+    local stat = path.stat(resolved)
     if not stat then
       if M.config.notify_on_error then notify.warn("File does not exist: " .. resolved) end
       return false

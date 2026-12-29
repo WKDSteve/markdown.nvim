@@ -13,9 +13,6 @@ local is_inside_toc_block = require("markdown.anchor.is_inside_toc_block")
 local is_html_anchor_line = require("markdown.anchor.is_html_anchor_line")
 local is_html_extern_anchor_line = require("markdown.anchor.is_html_extern_anchor_line")
 
--- DEP-01: matches the fallback pattern every other module in this repo
--- already uses, rather than the bare vim.loop this one had.
-local uv = vim.uv or vim.loop
 local cfg = require("markdown.config").get
 
 --- Decide whether a path should open in the system application (media/binary)
@@ -173,7 +170,7 @@ end
 local function open_file_in_current_window(p, yes, here)
   if not p or p == "" then return false end
   if p:match("^https?://") then return url.open_target(p) end
-  local stat = uv.fs_stat(p)
+  local stat = path.stat(p)
   if not stat then
     notify.warn("External anchor: target file not found: " .. tostring(p))
     return false
