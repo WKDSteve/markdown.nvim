@@ -19,13 +19,11 @@ Tab-completion works for every level (`:Markdown <Tab>`, `:Markdown table <Tab>`
   `links.picker`: `hover_select` (default) | `select` | `telescope` | `fzf`
   (the latter two are soft deps; a missing plugin falls back to
   `vim.ui.select` with a warning). When the scanned links include at least
-  one image and both `snacks.picker` and `images.nvim` are installed, `show`
-  routes through a `snacks.picker` instead, with a live image preview per
-  image link (drawn via `images.browse.draw_in_window`, `images.nvim`'s own
-  primitive for previewing into an arbitrary already-open window) —
-  `links.picker` is ignored in that case, since none of its four backends
-  support a per-item live preview. Without both deps, or with no image link
-  in the results, `show` is unchanged.
+  one image and `images.nvim` is installed, `show` opens a `lib.nvim.pick`
+  list with a live image preview per image link (drawn via
+  `images.browse.draw_in_window`). `links.picker` `"telescope"` names its
+  engine, else it follows pickers.nvim or lib.nvim's own list; with `"select"`
+  or `"fzf"`, or with no image link in the results, `show` is unchanged.
 - **create** — generate Markdown links from a directory tree and copy them to
   the clipboard. Options: `-r`/`--recursive`, `--noignore`,
   `--root <path>` (prefix, supports `$ENV_VAR`).

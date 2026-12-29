@@ -1066,13 +1066,12 @@ answer it.
                   |markdown.nvim-config-general|, `open`).
   The picker backend is set by the `links.picker` option.
 
-  When the scanned links include at least one image and both
-  `snacks.picker` and images.nvim are installed, `show` routes through a
-  `snacks.picker` picker instead, with a live image preview per image link
-  (`images.browse.draw_in_window()`) — `links.picker` is ignored in that
-  case, since none of its backends support a per-item live preview (the same
-  constraint that applies to pickers.nvim). Without both deps, or with no image link in
-  the results, `show` behaves exactly as above.
+  When the scanned links include at least one image and images.nvim is
+  installed, `show` opens a `lib.nvim.pick` list with a live image preview
+  per image link (`images.browse.draw_in_window()`). `links.picker`
+  "telescope" names its engine; else it follows pickers.nvim, or lib.nvim's
+  own list. With "select", with "fzf" (no preview window for a picture) or
+  with no image link in the results, `show` behaves exactly as above.
 
 :Markdown links create [-r] [--noignore] [--root <path>] <path>
 

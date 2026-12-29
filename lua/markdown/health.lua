@@ -191,12 +191,12 @@ function M.check()
     info("which-key not found — mappings still carry their own descriptions")
   end
 
-  -- Optional picker backends (util/picker.lua) and the snacks image preview
+  -- Optional picker backends (util/picker.lua) and engines of the image preview
   -- (commands/links.lua); each is a soft dependency, never an error.
   local pickers = {
     { "telescope", "telescope.pickers", "telescope picker backend" },
     { "fzf-lua", "fzf-lua", "fzf-lua picker backend" },
-    { "snacks", "snacks.picker", "snacks image-preview picker for links" },
+    { "snacks", "snacks.picker", "snacks picker engine (lib.nvim.pick)" },
   }
   for _, dep in ipairs(pickers) do
     if pcall(require, dep[2]) then

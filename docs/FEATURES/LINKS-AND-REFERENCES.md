@@ -77,9 +77,9 @@ Markdown links from a directory tree to the clipboard.
   [commands.md](../commands.md#markdown-links))
 - **Config:** `links.picker` (`"hover_select"` default | `"select"` |
   `"telescope"` | `"fzf"` — see [INTEGRATIONS.md](INTEGRATIONS.md#picker-backends))
-- **Image-aware:** when the scanned links include an image and both
-  `snacks.picker` and images.nvim are installed, `show` routes through a
-  `snacks.picker` with a live per-item image preview instead.
+- **Image-aware:** when the scanned links include an image and images.nvim is
+  installed, `show` opens a `lib.nvim.pick` list with a live per-item image
+  preview instead (not with `links.picker` `"select"` or `"fzf"`).
 
 ## Reference sync (`refs`)
 

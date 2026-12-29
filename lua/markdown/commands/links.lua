@@ -160,14 +160,6 @@ local function is_image_target(target)
 end
 
 ---@internal
---- snacks.picker module, if installed.
----@return table|nil
-local function snacks_picker()
-  local ok, picker = pcall(require, "snacks.picker")
-  return (ok and type(picker) == "table") and picker or nil
-end
-
----@internal
 --- images.nvim's browse module, soft dep — only its already-public
 --- `draw_in_window(file, winid)` helper is used here (drawing an image into
 --- an arbitrary already-open window's geometry), the same primitive
@@ -178,59 +170,71 @@ local function images_browse()
   return (ok and type(browse) == "table" and browse.draw_in_window) and browse or nil
 end
 
+--- The engine that `links.picker` names; any other value leaves the choice to lib.nvim.pick.
+local ENGINES = { telescope = "telescope", fzf = "fzf-lua" }
+
 ---@internal
---- `:Markdown links show` with a live image preview, via snacks.picker +
---- images.nvim (both soft deps, same "checked and only works with snacks"
---- reasoning as for `pickers.nvim` — the generic
---- `markdown.util.picker` abstraction has no cross-backend preview hook).
+--- lib.nvim.pick, where its list has a preview window a picture can be drawn into. "select" is the user's wish for a
+--- plain `vim.ui.select`, and fzf-lua draws its preview outside the editor.
+---@param backend string|nil `links.picker`
+---@return table|nil pick, string|nil engine
+local function preview_pick(backend)
+  if backend == "select" then return nil end
+  local ok, pick = pcall(require, "lib.nvim.pick")
+  if not ok or type(pick.preview_window) ~= "function" then return nil end
+  local engine = ENGINES[backend]
+  if not pick.preview_window(engine) then return nil end
+  return pick, engine
+end
+
+---@internal
+--- `:Markdown links show` with a live image preview, via lib.nvim.pick + images.nvim (soft dep).
 ---@param links Mkdn.Link[]
----@param Picker table
+---@param pick table lib.nvim.pick
+---@param engine string|nil
 ---@param browse table
 ---@param open fun(target: string)
-local function do_show_snacks(links, Picker, browse, open)
-  local items = {}
-  for i, lk in ipairs(links) do
-    items[i] = { text = format_item(lk), link = lk }
+---@return boolean opened
+local function show_with_preview(links, pick, engine, browse, open)
+  --- The picture belongs to the terminal, not to the window: it stays until it is taken away.
+  local function clear()
+    pcall(function() require("images.terminal").clear() end)
   end
 
-  Picker.pick({
-    source = "markdown_links",
+  local handle = pick.list({
+    engine = engine,
     title = string.format("Markdown links (%d)", #links),
-    items = items,
-    format = "text",
-    preview = function(ctx)
-      ctx.preview:reset()
-      local lk = ctx.item.link
-      if not (lk and is_image_target(lk.target)) then
-        ctx.preview:notify("No preview for this link type", "info")
-        return
+    items = links,
+    format = function(lk) return { { format_item(lk) } } end,
+    text = format_item,
+    marks = false,
+    preview = function(lk, surface)
+      local function say(line) surface.set_lines({ line }) end
+      if not is_image_target(lk.target) then
+        clear()
+        return say("No preview for this link type")
       end
       local resolved = require("markdown.util.path").resolve(lk.target)
       if not resolved then
-        ctx.preview:notify("Could not resolve: " .. lk.target, "warn")
-        return
+        clear()
+        return say("Could not resolve: " .. lk.target)
       end
       if require("markdown.util.share").foreign(resolved) then
-        ctx.preview:notify("On another computer, not previewed", "info")
-        return
+        clear()
+        return say("On another computer, not previewed")
       end
+      if not surface.winid then return say("This picker has no window for a picture") end
+      surface.set_lines({})
       local ok_guard, guard = pcall(require, "images.guard")
       if ok_guard then pcall(guard.check) end
-      if not browse.draw_in_window(resolved, ctx.win) then
-        ctx.preview:notify("Image can't be drawn here", "warn")
+      if not browse.draw_in_window(resolved, surface.winid) then
+        say("Image can't be drawn here")
       end
     end,
-    confirm = function(picker, item)
-      picker:close()
-      if item and item.link then open(item.link.target) end
-    end,
-    -- The overlay is attached to the terminal, not the picker window — left
-    -- hanging until the next full repaint otherwise, same reasoning as
-    -- images.browse's own on_close.
-    on_close = function()
-      pcall(function() require("images.terminal").clear() end)
-    end,
+    on_select = function(lk) open(lk.target) end,
+    on_close = clear,
   })
+  return handle ~= nil
 end
 
 ---@internal
@@ -246,8 +250,7 @@ local function do_show(argv)
       return
     end
 
-    -- Live preview only pays for itself with snacks.picker + images.nvim both
-    -- present, and only when there is actually an image link to preview —
+    -- Live preview only pays for itself with images.nvim there and an image link to preview —
     -- otherwise the plain cross-backend picker below is exactly as good.
     local has_image = false
     for _, lk in ipairs(links) do
@@ -258,12 +261,9 @@ local function do_show(argv)
     end
 
     if has_image then
-      local Picker = snacks_picker()
       local browse = images_browse()
-      if Picker and browse then
-        do_show_snacks(links, Picker, browse, open)
-        return
-      end
+      local pick, engine = preview_pick(cfg.links and cfg.links.picker)
+      if browse and pick and show_with_preview(links, pick, engine, browse, open) then return end
     end
 
     local picker = require("markdown.util.picker")

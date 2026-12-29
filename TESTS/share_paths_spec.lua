@@ -365,7 +365,13 @@ return function(H)
     -- the previews of `:Markdown links show`
     start("//nas/share/docs", FAR)
     local pickers, drawn
-    put(package.loaded, "snacks.picker", { pick = function(opts) pickers = opts end })
+    put(package.loaded, "lib.nvim.pick", {
+      preview_window = function() return true end,
+      list = function(opts)
+        pickers = opts
+        return {}
+      end,
+    })
     put(package.loaded, "images.browse", {
       draw_in_window = function(p)
         drawn = p
@@ -375,10 +381,10 @@ return function(H)
     vim.api.nvim_buf_set_lines(0, 0, -1, false, { "![a](//andere/share/x.png) ![b](y.png)" })
     require("markdown.commands.links").run({ "show" })
     if pickers then
-      local preview = { reset = function() end, notify = function(_, msg) case.told = msg end }
+      local surface = { winid = 0, set_lines = function(lines) case.told = lines[1] end }
       for i, item in ipairs(pickers.items) do
         drawn = nil
-        pickers.preview({ item = item, preview = preview, win = 0 })
+        pickers.preview(item, surface)
         eq(
           drawn and key(drawn),
           i == 2 and "//nas/share/docs/y.png" or nil,
